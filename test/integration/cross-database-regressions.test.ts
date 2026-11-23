@@ -1,4 +1,4 @@
-// 在所有数据库上运行的回归用例：嵌套事务语义、嵌套 upsert、特殊主键类型，以及历次审查发现的跨模块缺口。
+// Regressions running on all databases: nested transaction semantics, nested upsert, special primary key types, and cross-module gaps found in past reviews.
 import { expect, test } from "bun:test";
 import { createClient } from "../../src/core/client.js";
 import { parseSchema } from "../../src/schema/index.js";

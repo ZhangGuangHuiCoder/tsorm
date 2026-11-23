@@ -1,9 +1,9 @@
-// 编辑器悬停时显示的类型样例，由 test/unit/types.test.ts 读取并检查显示文本。
-// 每个函数里以 const 声明的变量都会被取出显示文本；新增场景时在对应函数里加一个变量即可。
+// Type samples shown on editor hover — read and verified by test/unit/types.test.ts.
+// Each const variable in each function is captured as a display case; to add a new scenario, just append one in the relevant function.
 import { createClient, type Models, type PostCreate, type UserCreate, type UserUpdate } from "../fixtures/client.ts";
 import type { OrderBy, Where } from "../../src/index.ts";
 
-/** 查询和写入的结果：应显示为按模型字段顺序排列的扁平对象。 */
+/** Query and write results: should appear as flat objects ordered by the model's field layout. */
 export async function results() {
   const db = createClient({ connection: "file::memory:" });
   const created = await db.user.create({
@@ -29,7 +29,7 @@ export async function results() {
   return { created, plain, selected, omitted, agg, groups, page };
 }
 
-/** 方法签名和客户端：应显示简短的具名类型，而不是展开的内部定义。 */
+/** Method signatures and clients: should display short named types, not expanded internal definitions. */
 export async function signatures() {
   const db = createClient({ connection: "file::memory:" });
   const findMany = db.user.findMany;
@@ -40,7 +40,7 @@ export async function signatures() {
   return { findMany, create, aggregate, updateMany, client };
 }
 
-/** 输入类型：过滤、排序和生成的写入类型应由具名的小类型组成。 */
+/** Input types: filters, ordering, and generated write types should be composed of small named type aliases. */
 export function inputs(where: Where<Models, "User">, accountWhere: Where<Models, "Account">, order: OrderBy<Models, "User">, userCreate: UserCreate, postCreate: PostCreate, userUpdate: UserUpdate) {
   const whereInput = where;
   const accountWhereInput = accountWhere;

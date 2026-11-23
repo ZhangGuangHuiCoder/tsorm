@@ -1,4 +1,4 @@
-// 十进制标量的边界：驱动返回值解码、精度/标度校验与分组键规范化。
+// Decimal scalar boundaries: driver return value decoding, precision/scale validation, and group key normalization.
 import { describe, expect, test } from "bun:test";
 import { OrmError } from "../../src/index.js";
 import { decodeDecimal, encode, scalarGroupKey } from "../../src/shared/index.js";
@@ -21,11 +21,11 @@ const databaseError = (fn: () => unknown) => {
   return ormError("INVALID_DATABASE_VALUE", fn);
 };
 
-/** decodeDecimal 只读取类型的 scale；其余字段用最小列对象补齐。 */
+/** decodeDecimal only reads the type's scale; remaining fields are filled with a minimal column object. */
 const decimal = (scale?: number) => {
   return { type: "decimal", name: "value", ...(scale === undefined ? {} : { scale }) } as any;
 };
-/** 带精度约束的列，用于 encode 的精度边界。 */
+/** Column with precision constraint, used for encode precision boundaries. */
 const bounded = (precision: number, scale: number) => {
   return { type: "decimal", name: "value", precision, scale, nullable: false } as any;
 };

@@ -1,4 +1,4 @@
-// 数值标量的边界：整数的安全范围、浮点的有限范围，以及两者共用的严格输入契约。
+// Numeric scalar boundaries: safe integer range, finite float range, and the strict input contract shared by both.
 import { describe, expect, test } from "bun:test";
 import { OrmError } from "../../src/index.js";
 import { finiteNumber, safeInteger } from "../../src/shared/index.js";

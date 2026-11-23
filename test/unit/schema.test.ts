@@ -1,4 +1,4 @@
-// 模型解析、客户端生成与各数据库建表语句，含 datetime / timestamp 在其中的边界。
+// Model parsing, client generation, and CREATE TABLE statements for each database, including datetime / timestamp boundaries.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -14,7 +14,7 @@ const read = (name: string) => {
   return readFileSync(new URL(name, fixture), "utf8");
 };
 
-/** 解析预期失败的模型文本，并返回 SchemaError。 */
+/** Parse model text expected to fail, and return the SchemaError. */
 function parseError(text: string): SchemaError {
   try {
     parseSchema(text);
@@ -38,7 +38,7 @@ const ddl = (schema: Schema, dialect: "sqlite" | "postgres" | "mysql") => {
 describe("parseSchema", () => {
   const schema = parseSchema(read("schema.orm"));
 
-  // 模型、列与主键
+  // Models, columns and primary keys
   test("models, columns and keys", () => {
     const user = schema.tables.User;
     expect(user.primary).toBe("id");
@@ -48,7 +48,7 @@ describe("parseSchema", () => {
     expect(schema.tables.Membership.primaryKey).toEqual(["organization", "email"]);
   });
 
-  // 关系按关系名生成外键列
+  // Relations generate foreign key columns named after the relation
   test("relations generate foreign keys named after the relation", () => {
     const post = schema.tables.Post;
     expect(post.columns.authorId).toMatchObject({ type: "int", nullable: false });
@@ -62,7 +62,7 @@ describe("parseSchema", () => {
     expect(schema.tables.Profile.columns.userId.unique).toBeTrue();
   });
 
-  // 名称映射、软删除和 JSON 类型声明
+  // Name mapping, soft delete and JSON type declarations
   test("name mapping, soft delete and json types", () => {
     const product = schema.tables.Product;
     expect(product.map).toBe("products");
@@ -75,7 +75,7 @@ describe("parseSchema", () => {
     expect(schema.jsonTypes?.Settings).toBeDefined();
   });
 
-  // 夹具声明全局前缀与忽略模式，且任何模型表或中间表都不落在忽略范围内
+  // The fixture declares global prefix and ignore patterns, and no model or junction table falls within the ignore range
   test("the fixture declares a prefix and ignore patterns that match no model table", () => {
     expect(schema.prefix).toBe("app_");
     expect(schema.ignore).toEqual(["legacy_*", "misc"]);
@@ -91,7 +91,7 @@ describe("parseSchema", () => {
     expect(physical.filter(ignored)).toEqual([]);
   });
 
-  // 语法错误带行号和列号
+  // Syntax errors carry line and column numbers
   test("syntax errors carry line and column numbers", () => {
     const error = parseError("model User {\n  id: int @id @auto\n  email: strin\n}");
     expect(error.line).toBe(3);
@@ -99,7 +99,7 @@ describe("parseSchema", () => {
     expect(error.message).toMatch(/^3:\d+ /);
   });
 
-  // 各类非法模型写法都会被拒绝
+  // All kinds of invalid model definitions are rejected
   test.each([
     ["a model without a primary key", "model A {\n  name: string\n}"],
     ["an unknown relation target", "model A {\n  id: int @id\n  b: B\n}"],
@@ -122,7 +122,7 @@ describe("morph", () => {
   const schema = parseSchema(read("schema.orm"));
   const attachment = schema.tables.Attachment;
 
-  // 显式 morph：绑定列保持原样，双向关系携带判别元数据
+  // Explicit morph: bound columns stay as-is, bidirectional relations carry discriminator metadata
   test("an explicit morph keeps the bound columns and registers both directions", () => {
     expect(attachment.columns.ownerType).toMatchObject({ type: "string", nullable: false });
     expect(attachment.columns.ownerType.enum).toEqual(["Post", "User"]);
@@ -148,7 +148,7 @@ describe("morph", () => {
     expect(schema.tables.User.relations.attachments.discriminatorValue).toBe("User");
   });
 
-  // 隐式 morph：自动生成 string(191) 判别列与与拥有方主键同型的 id 列
+  // Implicit morph: auto-generates a string(191) discriminator column and an id column with the same type as the owner's primary key
   test("an implicit morph generates the discriminator and id columns", () => {
     const note = schema.tables.Note;
     expect(note.columns.holderType).toMatchObject({
@@ -164,7 +164,7 @@ describe("morph", () => {
     });
   });
 
-  // 最小多态模型：Post 为拥有方，file 为 morph 字段文本
+  // Minimal polymorphic model: Post is the owner, file is the morph field text
   const poly = (file: string, post = "") => {
     return `model Post {\n  id: int @id @auto\n${post}}\nmodel File {\n  id: int @id @auto\n${file}}`;
   };
@@ -200,7 +200,7 @@ describe("morph", () => {
 describe("prefix", () => {
   const source = 'prefix "app_"\nmodel User {\n  id: int @id @auto\n  tags: Tag[]\n  @@index(id)\n}\nmodel Tag {\n  id: int @id @auto\n  users: User[] @via(tags)\n  @@map("labels")\n}';
 
-  // 前缀加在所有物理表名上，包括 @@map 名称和多对多中间表；模型名不变
+  // Prefix is added to all physical table names, including @@map names and many-to-many junction tables; model names are unchanged
   test("prefixes every physical table name", () => {
     const schema = parseSchema(source);
     expect(schema.prefix).toBe("app_");
@@ -212,7 +212,7 @@ describe("prefix", () => {
     expect(parseSchema("model User {\n  id: int @id @auto\n}").prefix).toBeUndefined();
   });
 
-  // 建表语句中的表名、索引名和外键引用都带前缀
+  // Table names, index names and foreign key references in DDL all carry the prefix
   test.each(["sqlite", "postgres", "mysql"] as const)("%s DDL uses prefixed tables and index names", (dialect) => {
     const prefixed = ddl(parseSchema(source), dialect);
     const plain = ddl(parseSchema(source.replace('prefix "app_"\n', "")), dialect);
@@ -233,7 +233,7 @@ describe("prefix", () => {
     ).toEqual([]);
   });
 
-  // ignore 按加前缀后的物理表名判断
+  // ignore is evaluated against physical table names after prefixing
   test("ignore patterns see prefixed names", () => {
     expect(parseError('prefix "a_"\nignore ["a_*"]\nmodel User {\n  id: int @id @auto\n}').message).toContain("Table a_User matches an ignore pattern");
     expect(parseSchema('prefix "a_"\nignore ["User"]\nmodel User {\n  id: int @id @auto\n}').prefix).toBe("a_");
@@ -250,14 +250,14 @@ describe("prefix", () => {
 });
 
 describe("ignore", () => {
-  // 顶层 ignore 声明其他系统的表，可多次出现并合并
+  // Top-level ignore declares tables of other systems, may appear multiple times and is merged
   test("collects patterns from every ignore statement", () => {
     const schema = parseSchema('ignore ["legacy_*", "misc"]\nmodel User {\n  id: int @id @auto\n}\nignore ["shared"];');
     expect(schema.ignore).toEqual(["legacy_*", "misc", "shared"]);
     expect(parseSchema("model User {\n  id: int @id @auto\n}").ignore).toBeUndefined();
   });
 
-  // * 匹配任意字符，其余字符（包括正则元字符）按字面匹配，不区分大小写
+  // * matches any character; other characters (including regex metacharacters) match literally, case-insensitively
   test("matches * as a wildcard and everything else literally", () => {
     const ignored = internalIgnoredTable(["legacy_*", "a.b", "*_misc"]);
     expect(["legacy_posts", "LEGACY_Posts", "legacy_", "a.b", "DATA_MISC"].filter(ignored)).toEqual(["legacy_posts", "LEGACY_Posts", "legacy_", "a.b", "DATA_MISC"]);
@@ -265,7 +265,7 @@ describe("ignore", () => {
     expect(internalIgnoredTable(undefined)("anything")).toBeFalse();
   });
 
-  // 模型表、@@map 和隐式多对多中间表都不能落在忽略范围内
+  // Model tables, @@map and implicit many-to-many junction tables cannot fall within ignore patterns
   test.each([
     ["a model table", 'ignore ["User"]\nmodel User {\n  id: int @id @auto\n}', "Table User matches an ignore pattern"],
     ["a mapped table", 'ignore ["legacy_*"]\nmodel User {\n  id: int @id @auto\n  @@map("legacy_users")\n}', "Table legacy_users matches an ignore pattern"],
@@ -282,7 +282,7 @@ describe("ignore", () => {
 });
 
 describe("generateClient", () => {
-  /** 比较客户端语法结构，保留类型和字面量，忽略缩进、分隔符与属性名引号等格式差异。 */
+  /** Compare client syntax structure, preserve types and literals, ignore formatting differences such as indentation, separators and property name quotes. */
   function syntax(source: string): unknown {
     const file = ts.createSourceFile("client.ts", source, ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): unknown => {
@@ -309,7 +309,7 @@ describe("generateClient", () => {
     return visit(file);
   }
 
-  // 提交的测试客户端与 fixture 模型保持同步，格式化不改变结果。
+  // The committed test client stays in sync with the fixture model; formatting does not change the result.
   test("the committed test client is up to date with the fixture schema", () => {
     const generated = generateClient(parseSchema(read("schema.orm")), "../../src/index.js");
     expect(syntax(read("client.ts"))).toEqual(syntax(generated));
@@ -326,7 +326,7 @@ describe("generateClient", () => {
     expect(syntax("type Rows = (string | number)[];")).not.toEqual(syntax("type Rows = string | number[];"));
   });
 
-  // 每个模型都导出 Row / Create / Update / Unique 等类型
+  // Each model exports types like Row / Create / Update / Unique
   test("exports row, create, update and unique types for every model", () => {
     const code = generateClient(parseSchema(read("schema.orm")));
     for (const model of ["User", "Post", "Membership", "Product"]) {
@@ -341,7 +341,7 @@ describe("generateClient", () => {
 describe("schema DDL", () => {
   const schema = parseSchema(read("schema.orm"));
 
-  // SQLite 建表语句
+  // SQLite DDL
   test("SQLite DDL", () => {
     const sql = sqliteSchemaSQL(schema).join("\n");
     expect(sql).toContain('CREATE TABLE "app_User"');
@@ -353,7 +353,7 @@ describe("schema DDL", () => {
     expect(sql).toMatch(/ON DELETE SET NULL/i);
   });
 
-  // PostgreSQL 建表语句
+  // PostgreSQL DDL
   test("PostgreSQL DDL", () => {
     const sql = postgresSchemaSQL(schema).join("\n");
     expect(sql).toMatch(/GENERATED ALWAYS AS IDENTITY/);
@@ -361,7 +361,7 @@ describe("schema DDL", () => {
     expect(sql).toMatch(/NUMERIC\(10, ?2\)|DECIMAL\(10, ?2\)/i);
   });
 
-  // MySQL 建表语句
+  // MySQL DDL
   test("MySQL DDL", () => {
     const sql = mysqlSchemaSQL(schema).join("\n");
     expect(sql).toContain("CREATE TABLE `app_User`");
@@ -369,7 +369,7 @@ describe("schema DDL", () => {
     expect(sql).toMatch(/utf8mb4_bin/);
   });
 
-  // string 不写长度时按 191 处理：可索引，显式长度优先
+  // string without length defaults to 191: indexable, explicit length takes priority
   test("a bare string defaults to 191 and accepts an explicit length", () => {
     const s = parseSchema("model A {\n  id: int @id @auto\n  name: string @unique\n  slug: string(64)\n}");
     expect(s.tables.A.columns.name.maxLength).toBe(191);
@@ -379,7 +379,7 @@ describe("schema DDL", () => {
     expect(sql).toContain("`slug` VARCHAR(64)");
   });
 
-  // 多态列是普通列：建表语句里没有外键约束
+  // Polymorphic columns are plain columns: no foreign key constraint in DDL
   test("polymorphic tables get no foreign keys", () => {
     const sql = ddl(schema, "sqlite");
     const attachment = sql.slice(sql.indexOf('CREATE TABLE "app_Attachment"'), sql.indexOf('CREATE TABLE "app_Note"'));
@@ -387,7 +387,7 @@ describe("schema DDL", () => {
     expect(attachment).not.toMatch(/REFERENCES/i);
   });
 
-  // 关系列索引与外键约束解耦：外键列与多态 ID 列在三库都建索引
+  // Relation column indexes are decoupled from foreign key constraints: foreign key and polymorphic ID columns are indexed in all three databases
   test("relation columns are indexed in every dialect", () => {
     const sqlite = ddl(schema, "sqlite");
     expect(sqlite).toContain('CREATE INDEX "app_Post_authorId_rel_idx" ON "app_Post" ("authorId")');
@@ -406,7 +406,7 @@ describe("schema DDL", () => {
     expect(mysql).toMatch(/INDEX `orm_\w+` \(`targetId`\)/);
   });
 
-  // 唯一列已有唯一索引，不再重复建关系列索引
+  // Unique columns already have a unique index, no duplicate relation column index is built
   test("unique relation columns are not indexed twice", () => {
     expect(ddl(schema, "sqlite")).not.toContain("app_Profile_userId_rel_idx");
   });
@@ -589,7 +589,7 @@ model Item {
     expect(sql).toContain('"at" TEXT NOT NULL');
     expect(sql).toContain('"ts" INTEGER NOT NULL');
     expect(sql).toContain('"optional" TEXT DEFAULT NULL');
-    // 文本列存 UTC 的 ISO 时间。
+    // TEXT columns store UTC ISO timestamps.
     expect(sql).toContain("strftime('%Y-%m-%dT%H:%M:%fZ','now')");
     expect(sql).toContain("unixepoch('subsec')*1000");
     // @updatedAt is applied by the client and must not add a database default.

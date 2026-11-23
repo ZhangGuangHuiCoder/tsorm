@@ -11,11 +11,11 @@ import { parseSchema, type Schema } from "../../src/schema/index.js";
 import type { Adapter } from "../../src/index.js";
 
 /**
- * 集成测试要运行的数据库。
+ * Databases to run in integration tests.
  *
- * SQLite 总会运行；服务端数据库来自 `examples/compose.yaml`，可连接时自动加入。
- * 用 `TEST_DATABASES=sqlite,postgres` 显式指定；显式列出却连不上的数据库会让测试失败，
- * 而不是被静默跳过。
+ * SQLite always runs; server databases come from `examples/compose.yaml` and are automatically
+ * included when reachable. Use `TEST_DATABASES=sqlite,postgres` to specify explicitly; a database
+ * listed explicitly but unreachable causes the test run to fail instead of being silently skipped.
  */
 export type Target = "sqlite" | "postgres" | "mysql" | "mariadb";
 
@@ -26,7 +26,7 @@ const fixtureSchema = (): Schema => {
   return (fixture ??= parseSchema(readFileSync("test/fixtures/schema.orm", "utf8")));
 };
 
-/** 连接后按模型建表的适配器（适配器本身不提供建表能力，测试自行准备）。 */
+/** Adapter that creates tables from the schema after connecting (adapters themselves do not provide DDL; tests set up their own). */
 export function initialized(adapter: Adapter, schema: Schema = fixtureSchema()): Adapter {
   const ddl = { sqlite: sqliteSchemaSQL, postgres: postgresSchemaSQL, mysql: mysqlSchemaSQL }[adapter.name as "sqlite"];
   return {
@@ -79,7 +79,7 @@ const mysqlConfig = (target: "mysql" | "mariadb", database?: string): MariaPoolC
   };
 };
 
-/** 尝试连接一次，判断数据库是否可用。 */
+/** Attempt a single connection to determine whether a database is reachable. */
 async function reachable(target: Target): Promise<boolean> {
   try {
     if (target === "postgres") {
@@ -119,7 +119,7 @@ export function parseTargets(value: string | undefined): Target[] | undefined {
   return [...new Set(selected)] as Target[];
 }
 
-/** 按环境变量或连通性探测，决定本次运行的目标数据库。 */
+/** Decide which databases to run this time from env vars or connectivity probing. */
 async function detect(): Promise<Target[]> {
   const requested = parseTargets(env.TEST_DATABASES);
   if (requested) {
@@ -142,22 +142,22 @@ async function detect(): Promise<Target[]> {
 
 export const targets: Target[] = await detect();
 
-/** 随机的沙箱名，避免并行运行或残留数据互相干扰。 */
+/** Random sandbox name, so parallel runs and leftover data do not interfere with each other. */
 const uniqueName = () => {
   return "tsorm_t_" + randomBytes(6).toString("hex");
 };
 
-/** 供单个测试文件使用的隔离空数据库（PostgreSQL 下是一个独立 schema）。 */
+/** Isolated empty database for a single test file (a separate schema under PostgreSQL). */
 export interface Sandbox {
   target: Target;
-  /** 创建指向沙箱的适配器；传 `Schema` 按该模型建表；为真（默认）时按 fixture 模型建表；为 `false` 时不建表。 */
+  /** Create an adapter pointing at the sandbox; pass a `Schema` to build tables from it; pass true (default) to build from the fixture schema; pass `false` to skip DDL. */
   adapter(initialize?: boolean | Schema): Adapter;
-  /** 指向同一沙箱的迁移工具 URL。 */
+  /** Migration-tool URL pointing at the same sandbox. */
   url: string;
   dispose(): Promise<void>;
 }
 
-/** 创建沙箱：SQLite 用临时文件，PostgreSQL 建 schema，MySQL / MariaDB 建库。 */
+/** Create a sandbox: SQLite uses a temp file, PostgreSQL creates a schema, MySQL / MariaDB creates a database. */
 export async function sandbox(target: Target): Promise<Sandbox> {
   const name = uniqueName();
   if (target === "sqlite") {

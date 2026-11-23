@@ -1,15 +1,17 @@
-// 测试用模型，覆盖常见关联与特性场景：一对多、一对一、多对多、自关联、
-// 复合键、参照动作、软删除、类型化 JSON、枚举、多态（morph）、注释以及全部标量类型。
-// 修改后运行 `bun run example`（不带数据库参数）重新生成 test/fixtures/client.ts。
+// Fixture model covering common relation and feature scenarios: one-to-many, one-to-one,
+// many-to-many, self-relations, composite keys, referential actions, soft delete,
+// typed JSON, enums, polymorphic (morph) relations, comments, and all scalar types.
+// After editing, run `bun run example` (without database args) to regenerate test/fixtures/client.ts.
 
-// prefix 作用于全部物理表名（含 @@map 与多对多中间表）；ignore 声明外部系统的表，模式不匹配任何模型表。
+// prefix applies to every physical table name (including @@map and many-to-many junction tables);
+// ignore declares external-system tables the schema does not match to any model table.
 prefix "app_"
 ignore ["legacy_*", "misc"]
 
-// 用户表
+// User table
 model User {
   id: int @id @auto
-  email: string @unique // 登录邮箱
+  email: string @unique // login email
   name?: string
   role: "admin" | "member" = "member"
   age?: int
@@ -30,10 +32,10 @@ model Profile {
   user: User @unique @relation(onDelete: Cascade)
 }
 
-// 文章
+// Post / Article
 model Post {
   id: int @id @auto
-  title: string(200) // 标题
+  title: string(200) // article title
   content?: text
   published: boolean = false
   views: int = 0
@@ -77,11 +79,11 @@ model Membership {
   @@id(organization, email)
 }
 
-// 商品
+// Product / merchandise
 model Product {
   id: string(36) = uuid() @id
   sku: string(32) @unique @map("product_sku")
-  price: decimal(10, 2) // 单价
+  price: decimal(10, 2) // unit price
   stock: bigint = 0
   payload?: bytes
   active: boolean = true
@@ -123,7 +125,8 @@ model Entry {
   @@softDelete(deletedAt)
 }
 
-// 显式 morph：判别列用枚举限定拥有方集合，两列绑定到已有标量字段。
+// Explicit morph: discriminator column uses an enum to bound the holder set, both columns
+// bind to existing scalar fields.
 model Attachment {
   id: int @id @auto
   name: string
@@ -135,7 +138,8 @@ model Attachment {
   @@softDelete(deletedAt)
 }
 
-// 隐式 morph：判别列与主键列自动生成为 holderType/holderId，可直接索引。
+// Implicit morph: discriminator + primary-key columns auto-generated as holderType/holderId,
+// directly indexable.
 model Note {
   id: int @id @auto 
   body: string 
@@ -144,7 +148,7 @@ model Note {
   @@index(holderType, holderId)
 }
 
-// 参照动作补全：显式 Restrict、NoAction，以及自然键主键上的 onUpdate Cascade。
+// Referential-action coverage: explicit Restrict, NoAction, and onUpdate Cascade on a natural-key primary.
 model RestrictParent {
   id: int @id @auto
   name: string

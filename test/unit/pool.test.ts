@@ -1,4 +1,4 @@
-// 连接池配置完全来自连接 URL，参数名与驱动一致：mariadb 用 connectionLimit 等，pg 用 max 等。
+// Connection pool configuration comes entirely from the connection URL; parameter names match the driver: mariadb uses connectionLimit etc., pg uses max etc.
 import { describe, expect, test } from "bun:test";
 import { defaultPoolSize } from "../../src/shared/index.js";
 import { mariadbPool } from "../../src/adapters/mysql/driver.js";

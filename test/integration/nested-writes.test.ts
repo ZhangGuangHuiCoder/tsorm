@@ -1,10 +1,10 @@
-// 复杂的嵌套写入与查询：多层嵌套、同一请求中组合多种关系操作、执行顺序、深层回滚，
-// 以及多层 include / select / 过滤 / 计数 / 排序的组合。
+// Complex nested writes and queries: multi-level nesting, combining relation operations in one request, execution order, deep rollback,
+// and combinations of nested include / select / filter / count / order.
 import { expect, test } from "bun:test";
 import { eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
 
 eachDatabase("nested writes and queries", (ctx) => {
-  /** 一位作者、两篇文章，每篇带标签和其他用户的评论。 */
+  /** One author, two posts, each with tags and comments from another user. */
   async function blog() {
     const reader = await makeUser(ctx.db, { email: "reader@x.com", name: "Reader" });
     const author = await ctx.db.user.create({
@@ -38,9 +38,9 @@ eachDatabase("nested writes and queries", (ctx) => {
     return { author, reader };
   }
 
-  // ---------- 嵌套写入 ----------
+  // ---------- Nested writes ----------
 
-  // 四层嵌套创建：用户 → 文章 → 评论 → 评论作者（connectOrCreate）
+  // Four-level nested create: user → post → comment → comment author (connectOrCreate)
   test("four-level nested create resolves every level in one call", async () => {
     const user = await ctx.db.user.create({
       data: {
@@ -103,7 +103,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     expect(await ctx.db.user.count()).toBe(2);
   });
 
-  // 嵌套写入可以引用同一请求中刚创建的记录（先建标签，再在另一篇文章里 connect）
+  // Nested writes can reference records created earlier in the same request (create a tag, then connect it in another post)
   test("a nested connect can target a record created earlier in the same request", async () => {
     const user = await ctx.db.user.create({
       data: {
@@ -127,7 +127,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     expect(await ctx.db.tag.count()).toBe(1);
   });
 
-  // 同一次 update 里同时操作多个关系，每个关系组合多种操作
+  // One update combining several operations on several relations
   test("one update combines several operations on several relations", async () => {
     const { author, reader } = await blog();
     const [first, second] = await ctx.db.post.findMany({
@@ -178,7 +178,7 @@ eachDatabase("nested writes and queries", (ctx) => {
       ["Fourth", []],
       ["Third", []],
     ]);
-    // 被删除的文章不会被 updateMany 影响；新建的文章在 updateMany 之后创建，所以 views 为 0
+    // Deleted posts are not affected by updateMany; newly created posts are created after updateMany so their views are 0
     expect(
       updated.posts.every((p) => {
         return p.views < 100;
@@ -186,14 +186,14 @@ eachDatabase("nested writes and queries", (ctx) => {
     ).toBeTrue();
   });
 
-  // 同一关系上的多种操作按固定顺序执行：set → disconnect → delete → … → create → … → upsert
+  // Operations on one to-many relation follow a fixed order: set → disconnect → delete → … → create → … → upsert
   test("operations on one to-many relation follow the documented order", async () => {
     const author = await makeUser(ctx.db);
     await ctx.db.tag.createMany({ data: [{ name: "a" }, { name: "b" }, { name: "c" }] });
     const post = await ctx.db.post.create({
       data: { title: "p", authorId: author.id, tags: { connect: [{ name: "a" }, { name: "b" }] } },
     });
-    // set 先把关联换成 [c]，随后 connect 再加上 a，create 最后新建 d
+    // set first swaps the links to [c], then connect adds a, create finally makes d
     const result = await ctx.db.post.update({
       where: { id: post.id },
       data: { tags: { create: { name: "d" }, connect: { name: "a" }, set: [{ name: "c" }] } },
@@ -206,7 +206,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     ).toEqual(["a", "c", "d"]);
   });
 
-  // 嵌套 upsert 在对多关系上：已关联的记录走 update，不存在的走 create
+  // Nested to-many upsert: linked records go to update, missing ones go to create
   test("nested to-many upsert updates linked records and creates missing ones", async () => {
     const { author } = await blog();
     const first = await ctx.db.post.findFirstOrThrow({ where: { title: "First" } });
@@ -229,7 +229,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     expect(await ctx.db.post.count({ where: { title: "Created by upsert", authorId: author.id } })).toBe(1);
   });
 
-  // 嵌套写入的第三层失败时，前两层的写入全部回滚
+  // A failure three levels down rolls back every level above
   test("a failure three levels down rolls back every level", async () => {
     const { author } = await blog();
     const before = await ctx.db.post.count();
@@ -254,7 +254,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     expect(await ctx.db.post.count()).toBe(before);
   });
 
-  // 嵌套写入中混入软删除：connect 已删除的记录会报错并整体回滚
+  // Soft-deleted targets in nested writes: connecting to a deleted record errors and rolls back
   test("nested writes reject soft-deleted targets and roll back", async () => {
     const account = await ctx.db.account.create({
       data: { email: "acc@x.com", entries: { create: { title: "keep" } } },
@@ -272,7 +272,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     expect((await ctx.db.account.findUniqueOrThrow({ where: { id: account.id } })).name).toBeNull();
   });
 
-  // 自关联树的多层嵌套创建，并重新挂接子树
+  // Multi-level nested create on self-relation trees, then re-parent subtrees
   test("nested self-relation trees can be built and re-parented", async () => {
     const root = await ctx.db.category.create({
       data: {
@@ -292,7 +292,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     });
     const b = await ctx.db.category.findFirstOrThrow({ where: { name: "b" } });
     const a1 = await ctx.db.category.findFirstOrThrow({ where: { name: "a1" } });
-    // 从反向集合 connect 不能抢走已有父节点的子树；改挂要通过拥有方的 parent 字段
+    // connect from the reverse set cannot steal children from another parent; re-parent through the owning side's parent field
     await expectOrmError(
       ctx.db.category.update({
         where: { id: b.id },
@@ -329,7 +329,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     });
   });
 
-  // 多对多两侧同时写入：从标签一侧也能创建和连接文章
+  // Many-to-many writes work from both sides: create and link posts from the tag side too
   test("many-to-many writes work from both sides", async () => {
     const author = await makeUser(ctx.db);
     const tag = await ctx.db.tag.create({
@@ -358,7 +358,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     ]);
   });
 
-  // 嵌套 createMany 与普通 create 同时使用，以及 skipDuplicates 在嵌套中的行为
+  // Using nested createMany alongside plain create, and skipDuplicates behavior in nesting
   test("nested createMany with skipDuplicates alongside create", async () => {
     const account = await ctx.db.account.create({
       data: {
@@ -377,9 +377,9 @@ eachDatabase("nested writes and queries", (ctx) => {
     ).toEqual(["bulk 1", "bulk 2", "single"]);
   });
 
-  // ---------- 嵌套查询 ----------
+  // ---------- Nested queries ----------
 
-  // 每一层 include 都可以带 where / orderBy / take，并且相互独立
+  // Every include level can have its own where / orderBy / take, independently
   test("every include level applies its own where, orderBy and take", async () => {
     await blog();
     const authors = await ctx.db.user.findMany({
@@ -417,7 +417,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     expect(post._count).toEqual({ comments: 2, tags: 2 });
   });
 
-  // select 和 include 在不同层级交替使用，_count 也可以带过滤条件
+  // select and include alternate across levels, _count can also carry filters
   test("select and include alternate across levels with filtered counts", async () => {
     await blog();
     const row = await ctx.db.user.findUniqueOrThrow({
@@ -452,7 +452,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     expect(row._count).toEqual({ posts: 1, comments: 0 });
   });
 
-  // 三层关系过滤：有评论者名字包含 Read 的文章作者
+  // Three-level relation filter: authors whose posts have comments with author name containing Read
   test("relation filters nest three levels deep and combine with logic", async () => {
     await blog();
     await makeUser(ctx.db, { email: "other@x.com", name: "Other" });
@@ -478,7 +478,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     expect(commenters).toEqual([{ email: "reader@x.com" }]);
   });
 
-  // 关系过滤与关系排序、分页、去重同时使用
+  // Relation filters combined with relation ordering, pagination and distinct
   test("relation filters combine with relation ordering, pagination and distinct", async () => {
     const { author, reader } = await blog();
     await ctx.db.post.create({ data: { title: "By reader", authorId: reader.id, views: 50 } });
@@ -505,7 +505,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     ]);
   });
 
-  // 游标分页与深层 include 一起使用，每页的关系数据完整
+  // Cursor pagination with deep includes keeps relation data complete per page
   test("cursor pages carry complete nested relations", async () => {
     const author = await makeUser(ctx.db);
     for (let i = 0; i < 5; i++) {
@@ -546,7 +546,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     expect(pages).toEqual([["t0a+t0b", "t1a+t1b"], ["t2a+t2b", "t3a+t3b"], ["t4a+t4b"]]);
   });
 
-  // findManyAndCount 与深层 include、关系过滤一起使用，总数不受分页影响
+  // findManyAndCount with deep include and relation filters; total is independent of pagination
   test("findManyAndCount with nested include and relation filters", async () => {
     await blog();
     const { data, total } = await ctx.db.post.findManyAndCount({
@@ -563,7 +563,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     ).toEqual([["First", 2, 2]]);
   });
 
-  // 投影嵌套深度上限为 8 层
+  // Projections nest at most 8 levels deep
   test("projections nest at most eight levels", async () => {
     let include: any = true;
     for (let i = 0; i < 10; i++) {
@@ -572,7 +572,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     await expectOrmError(ctx.db.category.findMany(include), "VALIDATION");
   });
 
-  // 嵌套 include 中软删除的子记录默认隐藏，可按层单独放开
+  // Soft-delete visibility in nested includes is hidden by default, can be enabled per level
   test("soft-delete visibility can be set per include level", async () => {
     const account = await ctx.db.account.create({
       data: { email: "vis@x.com", entries: { create: [{ title: "live" }, { title: "gone" }] } },

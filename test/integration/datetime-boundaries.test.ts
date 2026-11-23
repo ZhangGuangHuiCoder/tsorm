@@ -1,4 +1,4 @@
-// 日期时间在真实数据库上的边界：年份、闰日、非法输入、时间戳范围与 NULL。
+// Datetime boundaries on real databases: years, leap days, invalid inputs, timestamp ranges and NULL.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { createClient } from "../../src/core/client.js";
 import { parseSchema } from "../../src/schema/index.js";
@@ -6,11 +6,11 @@ import { eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
 import { sandbox } from "../helpers/databases.js";
 
 eachDatabase("datetime boundaries", (ctx) => {
-  // mariadb 与 mysql 共用 mysql 适配器，同样只接受 1000..9999 年。
+  // mariadb shares the mysql adapter and also only accepts years 1000..9999.
   const mysqlFamily = () => {
     return ctx.target === "mysql" || ctx.target === "mariadb";
   };
-  /** MySQL 只接受 1000..9999 年，因此边界留出一天的余量。 */
+  /** MySQL only accepts years 1000..9999, so boundaries leave one day of margin. */
   const window = () => {
     const low = mysqlFamily() ? "1001-01-01T00:00:00.000Z" : "0001-01-01T00:00:00.000Z";
     const high = mysqlFamily() ? "9998-12-31T23:59:59.999Z" : "9999-12-31T23:59:59.999Z";
@@ -100,7 +100,7 @@ model Required {
       const date = await db.event.create({ data: { at: new Date("2026-01-01T00:00:00.000Z") } });
       expect(date.at).toEqual(new Date("2026-01-01T00:00:00.000Z"));
 
-      // timestamp 存毫秒，范围由 UTC 年份决定。
+      // timestamp stores milliseconds, range determined by UTC year.
       const minimum = await db.event.create({ data: { at: new Date("0001-01-01T00:00:00.000Z") } });
       expect(minimum.at).toEqual(new Date("0001-01-01T00:00:00.000Z"));
 

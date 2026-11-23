@@ -1,4 +1,4 @@
-// 类型化 JSON：结构校验、按路径过滤、更新与 SQL NULL。
+// Typed JSON: shape validation, path-based filtering, updates and SQL NULL.
 import { beforeEach, expect, test } from "bun:test";
 import { DbNull } from "../../src/index.js";
 import { eachDatabase, expectOrmError } from "../helpers/client.js";
@@ -27,7 +27,7 @@ eachDatabase("typed json", (ctx) => {
     });
   };
 
-  // 结构化 JSON 值读写往返
+  // Round-trip structured JSON values
   test("round-trips structured values", async () => {
     const row = await ctx.db.account.findUniqueOrThrow({ where: { email: "a@x.com" } });
     expect(row.settings).toEqual({
@@ -39,7 +39,7 @@ eachDatabase("typed json", (ctx) => {
     expect((await ctx.db.account.findUniqueOrThrow({ where: { email: "d@x.com" } })).settings).toBeNull();
   });
 
-  // 拒绝不符合声明结构的值
+  // Rejects values that do not match the declared shape
   test("rejects values that do not match the declared shape", async () => {
     const bad = (settings: any) => {
       return ctx.db.account.create({ data: { email: "bad@x.com", settings } });
@@ -52,17 +52,17 @@ eachDatabase("typed json", (ctx) => {
     await expectOrmError(bad({ theme: "dark", notifications: true, tags: [new Date()] }), "VALIDATION");
   });
 
-  // 按路径过滤：equals / not
+  // Path filters: equals / not
   test("path filters with equals and not", async () => {
     expect(await emails({ settings: { path: ["theme"], equals: "light" } })).toEqual(["b@x.com", "c@x.com"]);
     expect(await emails({ settings: { path: ["notifications"], equals: true } })).toEqual(["a@x.com", "c@x.com"]);
-    // 与标量取反一样，JSON 的 not 也会匹配整列为 SQL NULL 的记录。
+    // Like scalar negation, JSON not also matches rows where the whole column is SQL NULL.
     expect(await emails({ settings: { path: ["theme"], not: "light" } })).toEqual(["a@x.com", "d@x.com"]);
-    // 类型不同视为不相等。
+    // Different types are treated as unequal.
     expect(await emails({ settings: { path: ["score"], equals: "10" } })).toEqual([]);
   });
 
-  // 按路径做数值比较，以及数组下标路径
+  // Numeric comparison filters by path, and array index paths
   test("path filters with numeric comparison and array indexes", async () => {
     expect(await emails({ settings: { path: ["score"], gt: 5 } })).toEqual(["a@x.com"]);
     expect(await emails({ settings: { path: ["score"], lte: 10 } })).toEqual(["a@x.com", "b@x.com"]);
@@ -70,20 +70,20 @@ eachDatabase("typed json", (ctx) => {
     expect(await emails({ settings: { path: ["tags", 1], string_starts_with: "be" } })).toEqual(["a@x.com"]);
   });
 
-  // 字符串运算符不匹配非字符串值
+  // String operators ignore non-string values
   test("path filters with string operators ignore non-strings", async () => {
     expect(await emails({ settings: { path: ["theme"], string_contains: "igh" } })).toEqual(["b@x.com", "c@x.com"]);
     expect(await emails({ settings: { path: ["theme"], string_ends_with: "rk" } })).toEqual(["a@x.com"]);
     expect(await emails({ settings: { path: ["score"], string_contains: "1" } })).toEqual([]);
   });
 
-  // JSON 字段只接受带 path 的过滤
+  // JSON columns only accept path filters
   test("JSON columns only accept path filters", async () => {
     await expectOrmError(ctx.db.account.findMany({ where: { settings: null } as any }), "VALIDATION");
     await expectOrmError(ctx.db.account.findMany({ where: { settings: { equals: "x" } } as any }), "VALIDATION");
   });
 
-  // update 整体替换值，DbNull 写入 SQL NULL
+  // update replaces the whole value; DbNull writes SQL NULL
   test("update replaces the whole value and DbNull clears it", async () => {
     const row = await ctx.db.account.update({
       where: { email: "a@x.com" },
@@ -97,7 +97,7 @@ eachDatabase("typed json", (ctx) => {
     expect(cleared.settings).toBeNull();
   });
 
-  // JSON 字段不能用于排序
+  // JSON fields cannot be used for ordering
   test("JSON fields cannot be used for ordering", async () => {
     await expectOrmError(ctx.db.account.findMany({ orderBy: { settings: "asc" } } as any), "VALIDATION");
   });

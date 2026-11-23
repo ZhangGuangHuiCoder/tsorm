@@ -1,4 +1,4 @@
-// 适配器层的日期时间入口：写入只接受 Date，读取把存储形式换成 Date。
+// Datetime entry point of the adapter layer: writes only accept Date, reads convert storage form to Date.
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -10,7 +10,7 @@ import { parseSchema } from "../../src/schema/index.js";
 
 const srcRoot = fileURLToPath(new URL("../../src/", import.meta.url));
 
-/** 源码目录下的全部 TypeScript 文件。 */
+/** All TypeScript files under the source directory. */
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -21,7 +21,7 @@ function sources(dir: string): string[] {
   });
 }
 
-/** 断言调用以 VALIDATION 错误失败，并返回该错误。 */
+/** Assert that the call fails with a VALIDATION error, and return that error. */
 function validation(fn: () => unknown): OrmError {
   try {
     fn();
@@ -86,7 +86,7 @@ describe("legacy storage upgrade", () => {
   const decode = sqlite().dialect.decode;
 
   test("SQLite wall-clock rows must be converted to zoned ISO before upgrading", () => {
-    // 旧版把 +08:00 墙钟写成 "2026-11-17 08:00:00.000"，新版只接受带时区的时间戳。
+    // Old versions stored +08:00 wall-clock as "2026-11-17 08:00:00.000", new version only accepts timestamps with timezone.
     expect(() => {
       return decode(table, { id: 1, at: "2026-11-17 08:00:00.000" });
     }).toThrow("Invalid datetime");
@@ -97,7 +97,7 @@ describe("legacy storage upgrade", () => {
 
 describe("datetime storage framing", () => {
   test("the storage form stays in adapters, schema and shared helpers", () => {
-    // 存储细节只允许出现在存储边界与工具层；core/query 等业务层只处理 Date 对象。
+    // Storage details may only appear at storage boundaries and utility layers; core/query etc. business layers only handle Date objects.
     const framing = /\bdateStorage\b/;
     const allowed = ["adapters/", "schema/", "shared/"];
     const offenders = sources(srcRoot)

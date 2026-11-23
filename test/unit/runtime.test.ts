@@ -1,4 +1,4 @@
-// 不依赖数据库的运行时单元测试：sql 片段、标识符引用和迁移提供者。
+// Runtime unit tests that don't depend on a database: sql fragments, identifier quoting, and migration providers.
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +22,7 @@ const validation = (fn: () => unknown) => {
 };
 
 describe("sql fragments", () => {
-  // 按顺序收集参数，并展开嵌套片段
+  // Collect values in order and flatten nested fragments
   test("collects values in order and flattens nested fragments", () => {
     const inner = sql`b = ${2} AND c = ${3}`;
     const query = sql`SELECT * FROM t WHERE a = ${1} AND ${inner} AND d = ${4}`;
@@ -31,7 +31,7 @@ describe("sql fragments", () => {
     expect(Object.isFrozen(query)).toBeTrue();
   });
 
-  // sql 只能作为标签模板使用
+  // sql can only be used as a tagged template
   test("must be used as a tagged template", () => {
     validation(() => {
       return (sql as any)("SELECT 1");
@@ -40,7 +40,7 @@ describe("sql fragments", () => {
 });
 
 describe("identifiers", () => {
-  // ANSI 与 MySQL 标识符引用会转义内部引号
+  // ANSI and MySQL identifier quoting escapes embedded quotes
   test("ANSI and MySQL quoting escape embedded quotes", () => {
     expect(quoteIdentifier("User")).toBe('"User"');
     expect(quoteIdentifier('a"b')).toBe('"a""b"');
@@ -50,7 +50,7 @@ describe("identifiers", () => {
 });
 
 describe("json null markers", () => {
-  // DbNull 与 JsonNull 是互不相同的冻结哨兵对象
+  // DbNull and JsonNull are distinct frozen sentinel objects
   test("DbNull and JsonNull are distinct frozen sentinels", () => {
     expect(DbNull).not.toBe(JsonNull);
     expect(Object.isFrozen(DbNull)).toBeTrue();
@@ -59,7 +59,7 @@ describe("json null markers", () => {
 });
 
 describe("migration providers", () => {
-  // providerFor 根据 URL 选择迁移提供者
+  // providerFor selects the migration provider based on URL
   test("providerFor picks the provider from the url", async () => {
     expect((await providerFor("file:./dev.db")).id).toBe("sqlite");
     expect((await providerFor("postgresql://u:p@h/db")).id).toBe("postgresql");
@@ -67,7 +67,7 @@ describe("migration providers", () => {
     await expect(providerFor("mongodb://h/db")).rejects.toThrow();
   });
 
-  // 各提供者的参数占位符和标识符引用
+  // Each provider's parameter placeholders and identifier quoting
   test("placeholders and quoting per provider", async () => {
     expect((await providerFor("postgresql://h/db")).param(3)).toBe("$3");
     expect((await providerFor("mysql://h/db")).param(3)).toBe("?");
@@ -87,7 +87,7 @@ describe("migration providers", () => {
     } as any;
   };
 
-  // columnChanges 报告每个不同的列属性
+  // columnChanges reports each column attribute that differs
   test("columnChanges reports each attribute that differs", () => {
     expect(columnChanges(column(), column(), true)).toEqual([]);
     expect(columnChanges(column(), column({ type: "integer" }), true)).toEqual([]);
@@ -95,14 +95,14 @@ describe("migration providers", () => {
     expect(columnChanges(column(), column({ default: "1", auto: true }), true)).toEqual(["default", "autoincrement"]);
   });
 
-  // 只有要求时 columnChanges 才比较列定义文本
+  // columnChanges only compares column definition text when asked
   test("columnChanges falls back to the definition only when asked", () => {
     const other = column({ definition: "c INTEGER CHECK (c > 0)" });
     expect(columnChanges(column(), other, true)).toEqual(["definition"]);
     expect(columnChanges(column(), other, false)).toEqual([]);
   });
 
-  // structuralIndexKey 区分索引名、唯一性和列顺序
+  // structuralIndexKey distinguishes index name, uniqueness and column order
   test("structuralIndexKey distinguishes name, uniqueness and column order", () => {
     const index = (over: Record<string, unknown> = {}) => {
       return { name: "i", unique: false, columns: ["a", "b"], definition: "", ...over } as any;
@@ -113,8 +113,8 @@ describe("migration providers", () => {
   });
 });
 
-// ─── 公开 API 表面守卫 ─────────────────────────────────────────────────────
-// 文档表格必须与源码实际导出一致；schema 中标注 @internal 的 helper 不属于文档承诺范围。
+// ─── Public API surface guards ─────────────────────────────────────────────
+// Documentation tables must match actual source exports; helpers marked @internal in schema are not part of the documented surface.
 const readSource = (relative: string): string => {
   return readFileSync(new URL(relative, import.meta.url), "utf8");
 };
@@ -142,7 +142,7 @@ const declaredSymbols = (file: string): Set<string> => {
 const internalSymbols = (file: string): Set<string> => {
   const names = new Set<string>();
   const text = readSource(file);
-  // 单个 JSDoc 块内匹配：禁止跨越第一个 */，否则会把文件头注释里的 @internal 误算到后面的导出上。
+  // Match within a single JSDoc block: must not cross the first */, otherwise @internal in the file header comment would be falsely attributed to later exports.
   const pattern = /\/\*\*((?:[^*]|\*(?!\/))*)\*\/\s*export\s+(?:type\s+|interface\s+|class\s+|function\s+|const\s+|let\s+|var\s+)?([A-Za-z_$][\w$]*)/g;
   for (const match of text.matchAll(pattern)) {
     if (match[1].includes("@internal")) {
@@ -159,7 +159,7 @@ const documentedSymbols = (file: string, section: string): Set<string> => {
     throw new Error(`missing export markers for ${section} in ${file}`);
   }
   const contentStart = start + marker.length;
-  // 每个 section 以「下一个 exports 标记」结束（含末尾的 exports:end）。
+  // Each section ends at the next exports marker (including the trailing exports:end).
   const nextMarker = text.indexOf("<!-- exports:", contentStart);
   const end = nextMarker < 0 ? text.length : nextMarker;
   const names = new Set<string>();
@@ -282,8 +282,8 @@ describe("source dependency boundaries", () => {
 });
 
 describe("dialect-agnostic standard layers", () => {
-  // core / migrations / query / schema / shared 只描述「标准能力」，
-  // 不得内置任何数据库方言知识：既不出现方言名或方言专属语法，也不直接依赖具体方言与驱动。
+  // core / migrations / query / schema / shared only describe "standard capabilities",
+  // they must not embed any database dialect knowledge: no dialect names or dialect-specific syntax, and no direct dependency on specific dialects or drivers.
   const standardDirs = ["core", "migrations", "query", "schema", "shared"] as const;
   const standardFiles = (): string[] => {
     const files: string[] = [];
@@ -310,9 +310,9 @@ describe("dialect-agnostic standard layers", () => {
     }
     return specifiers;
   };
-  // 方言产品名（含 postgres 前缀写法 postgres / postgresql）。
+  // Dialect product names (including the postgres prefix forms postgres / postgresql).
   const dialectName = /\b(sqlite|mysql|mariadb|postgres)\w*/gi;
-  // 只属于某个方言的 SQL 语法。
+  // SQL syntax that belongs to a specific dialect.
   const dialectSyntax = /\b(AUTO_INCREMENT|BIGSERIAL|ILIKE|PRAGMA|LAST_INSERT_ID|ON\s+DUPLICATE\s+KEY|ENGINE\s*=\s*\w+|WITHOUT\s+TIME\s+ZONE)\b/gi;
   const driverPackages = ["pg", "mariadb", "mysql2", "better-sqlite3", "node:sqlite"];
 
@@ -349,7 +349,7 @@ describe("dialect-agnostic standard layers", () => {
         if (!match) {
           continue;
         }
-        // 只有 migrations 这层命令行边缘允许按 URL 分派，且只能经过 registry。
+        // Only the migrations layer at the CLI edge is allowed to dispatch by URL, and only through registry.
         const allowed = match[2] === "registry" && owner.startsWith("migrations" + "/");
         if (!allowed) {
           offenders.push(`${owner} -> ${specifier}`);

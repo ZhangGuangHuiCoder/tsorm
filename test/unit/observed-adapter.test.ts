@@ -1,4 +1,4 @@
-// 懒连接运行时的生命周期回归：关闭竞态、失败重试与关闭语义。
+// Lazy connection runtime lifecycle regressions: close races, retry on failure, and close semantics.
 import { describe, expect, test } from "bun:test";
 import { observeAdapter } from "../../src/core/events.js";
 import { sqlite } from "../../src/adapters/sqlite/index.js";
@@ -25,7 +25,7 @@ const session = (): Session => {
   };
 };
 
-/** 复用真实方言/能力，但连接与会话都是假的，测试不碰驱动。 */
+/** Reuse real dialect/capabilities, but connections and sessions are fake; tests don't touch the driver. */
 const runtime = (base: Adapter, acquire: RuntimeAdapter["acquire"], close: RuntimeAdapter["close"] = async () => {}): RuntimeAdapter => {
   return { dialect: base.dialect, capabilities: base.capabilities, translate: base.translate, acquire, close };
 };
@@ -52,7 +52,7 @@ describe("observed adapter lifecycle", () => {
       },
     });
     const acquiring = observed.acquire();
-    await entered.promise; // 租约已登记
+    await entered.promise; // lease has been registered
     const closing = observed.close();
     expect(closes).toBe(0);
     let done = false;
@@ -71,7 +71,7 @@ describe("observed adapter lifecycle", () => {
 
   test("acquire after close fails with CLIENT_CLOSED", async () => {
     const observed = observeAdapter(sqlite());
-    await observed.close(); // 从未连接，无需关闭底层池
+    await observed.close(); // never connected, no need to close the underlying pool
     try {
       await observed.acquire();
       throw new Error("expected CLIENT_CLOSED");

@@ -1,4 +1,4 @@
-// 多态 morph：判别值注入、include 与 _count 隔离、关系过滤、嵌套写入和能力边界。
+// Polymorphic morph: discriminator injection, include and _count isolation, relation filtering, nested writes and capability boundaries.
 import { expect, test } from "bun:test";
 import { eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
 
@@ -9,7 +9,7 @@ eachDatabase("morph", (ctx) => {
     return { user, post };
   };
 
-  // 嵌套 create 自动注入判别列与主键列；User 侧附件走显式标量列
+  // Nested create auto-injects the discriminator and owner key; User-side attachments use explicit scalar columns
   test("nested create fills the discriminator and owner key", async () => {
     const { user, post } = await seed();
     await ctx.db.post.update({
@@ -35,7 +35,7 @@ eachDatabase("morph", (ctx) => {
     expect(attached).toMatchObject({ ownerType: "User", ownerId: user.id });
   });
 
-  // createMany 同样注入判别值
+  // createMany also injects the discriminator
   test("nested createMany fills the discriminator", async () => {
     const { post } = await seed();
     const created = await ctx.db.post.create({
@@ -63,7 +63,7 @@ eachDatabase("morph", (ctx) => {
     ).toBeTrue();
   });
 
-  // include 与 _count 只看见判别值匹配的行
+  // include and _count only see rows whose discriminator matches
   test("include and _count only see rows matching the discriminator", async () => {
     const { user, post } = await seed();
     await ctx.db.post.update({
@@ -94,7 +94,7 @@ eachDatabase("morph", (ctx) => {
     ).toEqual(["ua"]);
   });
 
-  // 关系过滤与计数排序都带判别常量：同 id 不同 ownerType 的行不参与
+  // Relation filters and count ordering both include the discriminator constant; rows with the same id but different ownerType do not participate
   test("relation filters and count ordering respect the discriminator", async () => {
     const { user, post } = await seed();
     const other = await ctx.db.post.create({ data: { title: "p2", authorId: user.id } });
@@ -102,7 +102,7 @@ eachDatabase("morph", (ctx) => {
       where: { id: post.id },
       data: { attachments: { create: { name: "hit" } } },
     });
-    // 拥有同主键值但 ownerType 为 User 的干扰行
+    // A confounding row with the same primary key but ownerType = User
     await ctx.db.attachment.create({ data: { name: "hit", ownerType: "User", ownerId: post.id } });
 
     const some = await ctx.db.post.findMany({ where: { attachments: { some: { name: "hit" } } } });
@@ -126,7 +126,7 @@ eachDatabase("morph", (ctx) => {
     expect(other.id).toBeDefined();
   });
 
-  // 嵌套 update、updateMany、delete 和 deleteMany 都限定在本拥有方内
+  // Nested update, updateMany, delete and deleteMany are all scoped to one owner
   test("nested update, updateMany, delete and deleteMany operate within one owner", async () => {
     const { post } = await seed();
     await ctx.db.post.update({
@@ -156,7 +156,7 @@ eachDatabase("morph", (ctx) => {
     expect(await ctx.db.attachment.count()).toBe(0);
   });
 
-  // 嵌套 upsert：未命中按判别值创建，命中原地更新
+  // Nested upsert: creates with discriminator on miss, updates in place on hit
   test("nested upsert creates with the discriminator or updates in place", async () => {
     const { post } = await seed();
     await ctx.db.post.update({
@@ -185,7 +185,7 @@ eachDatabase("morph", (ctx) => {
     expect((await ctx.db.attachment.findUniqueOrThrow({ where: { id: created.id } })).name).toBe("bumped");
   });
 
-  // 软删除的附件从多态 include、计数和过滤中隐藏
+  // Soft-deleted attachments are hidden from polymorphic include, count and filters
   test("soft-deleted attachments hide from polymorphic reads", async () => {
     const { post } = await seed();
     await ctx.db.post.update({
@@ -204,7 +204,7 @@ eachDatabase("morph", (ctx) => {
     expect(await ctx.db.post.count({ where: { attachments: { some: {} } } })).toBe(0);
   });
 
-  // 能力边界：正向 include、holder 过滤/排序、直接写 holder 关系与所有权转移全部拒绝
+  // Capability boundaries: forward include, holder filtering/ordering, direct holder relation writes and ownership transfer are all rejected
   test("polymorphic capability boundaries", async () => {
     const { post } = await seed();
     await ctx.db.attachment.create({ data: { name: "a", ownerType: "Post", ownerId: post.id } });
@@ -240,7 +240,7 @@ eachDatabase("morph", (ctx) => {
     );
   });
 
-  // 多态判别值必须与嵌套过滤条件共用同一条语句，include、计数和排序三处的参数顺序都要与占位符一致
+  // The polymorphic discriminator must share one statement with nested filters; parameter order must align with placeholders across include, count and ordering
   test("polymorphic discriminator stays aligned with nested filters across include, count and ordering", async () => {
     const { post } = await seed();
     await ctx.db.post.update({
@@ -273,7 +273,7 @@ eachDatabase("morph", (ctx) => {
     ).toEqual(["p1"]);
   });
 
-  // 多态持有方的表也可以 updateMany：目标表未知，软删除引用检查直接跳过
+  // updateMany also works on a table with a polymorphic owner relation: target table is unknown so soft-delete reference checks are skipped
   test("updateMany works on a table with a polymorphic owner relation", async () => {
     const { post } = await seed();
     await ctx.db.post.update({

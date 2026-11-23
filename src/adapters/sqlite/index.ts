@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { BaseDialect } from "../../core/dialect.js";
 import { createProvider, pushSection } from "../../core/migration.js";
 import { createAdapter } from "../../core/transport.js";
-import { createSingleRuntime } from "./driver.js";
+import { createSingleRuntime, configureSQLiteConnection } from "./driver.js";
 import { jsonPath, jsonPredicate } from "../../query/json-predicate.js";
 import type { Column, Schema } from "../../schema/model.js";
 import { internalColumnName, internalObjectName, internalTableName, referentialActions } from "../../schema/model.js";
@@ -121,7 +121,7 @@ export class SqliteDialect extends BaseDialect {
   openConnection = async (ds: SqliteDatasource): Promise<Connection> => {
     const { DatabaseSync } = await import("node:sqlite");
     const db = new DatabaseSync(ds.filename);
-    db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+    configureSQLiteConnection(db, ds.filename);
     return {
       provider: sqliteProvider,
       datasource: ds,
@@ -621,7 +621,7 @@ async function connectSQLite(options: SQLiteOptions): Promise<RuntimeAdapter> {
   // Load the driver only on first use, so creating a client does not import node:sqlite.
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(connection.slice(5));
-  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+  configureSQLiteConnection(db, connection.slice(5));
   // Parameterized SQL text is reusable; preparing costs more than execution, so caching avoids repeated parsing.
   return createSingleRuntime(sqliteDialect, db, "SQLite connection is unusable");
 }

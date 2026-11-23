@@ -1,4 +1,4 @@
-/** 解码热路径微基准：量化每行调用的对象归一化/列遍历开销。 */
+/** Decode hot-path microbenchmark: quantify per-call overhead of row normalization and column traversal. */
 import { parseSchema, type Table } from "../../src/schema/index.js";
 import { bigintsAsText, decode as scalarDecode, decodeNormalizedRow, encodeJson, type JsonDefinition } from "../../src/shared/index.js";
 
@@ -18,7 +18,7 @@ model Row {
 `);
 const table: Table = schema.tables.Row;
 
-// 混合行：大部分无 bigint/decimal 归一化需求，模拟典型结果集。
+// Mixed rows: most lack bigint/decimal normalization, simulating a typical result set.
 const rows: Record<string, unknown>[] = Array.from({ length: 20_000 }, (_, i) => {
   return {
     id: i,
@@ -35,12 +35,12 @@ const rows: Record<string, unknown>[] = Array.from({ length: 20_000 }, (_, i) =>
 });
 
 const N = rows.length;
-// 重复轮数可用第一个参数指定（便于多次取中位数），默认沿用原有的 40 轮。
+// Number of repetitions can be given as the first CLI arg (useful for median over several runs); default is 40 iterations.
 const argRuns = Number(process.argv[2]);
 const ITER = Number.isSafeInteger(argRuns) && argRuns > 0 ? argRuns : 40;
 
 function bench(name: string, fn: () => void): void {
-  // 预热
+  // Warm up
   for (let i = 0; i < 5; i++) {
     fn();
   }
@@ -49,11 +49,11 @@ function bench(name: string, fn: () => void): void {
     fn();
   }
   const ms = (performance.now() - start) / ITER;
-  // ns/行 = ms × 1e6 / 样本数；保留 1 位小数，避免 µs 误标成 ns。
+  // ns/row = ms × 1e6 / sample count; keep two decimals so µs values don't round to indistinguishable ns.
   console.log(name.padEnd(40), ms.toFixed(2).padStart(8) + " ms/run", " ", ((ms * 1e6) / N).toFixed(1).padStart(7) + " ns/row");
 }
 
-// ─── 基准条目 ─────────────────────────────────────────────────────────────
+// ─── Benchmark entries ──────────────────────────────────────────────────────
 bench("scalarDecode (cached cols)", () => {
   for (const row of rows) {
     scalarDecode(table, row, "inlineDates");
@@ -66,14 +66,14 @@ bench("sqlite-style full decode", () => {
   }
 });
 
-// MySQL/PG 路径：列循环内内联解码 datetime，不做 SQLite 归一化。
+// MySQL/PG path: inline-decode datetime inside the column loop, no SQLite normalization.
 bench("mysql-style inlineDates", () => {
   for (const row of rows) {
     scalarDecode(table, row, "inlineDates");
   }
 });
 
-// ─── bigintsAsText 微基准：每行含 bigint / 完全无 bigint ────────────────────
+// ─── bigintsAsText microbenchmark: rows that have bigint / rows that have none ─
 const rowsWithBigint: Record<string, unknown>[] = Array.from({ length: N }, (_, i) => {
   return { id: i, a: "x", b: "y", c: BigInt(i) };
 });
@@ -93,7 +93,7 @@ bench("bigintsAsText (row without bigint)", () => {
   }
 });
 
-// ─── JSON 校验：当前惰性路径 ──────────────────────────────────────────────
+// ─── JSON validation: current lazy path ─────────────────────────────────────
 const jsonDefinition: JsonDefinition = {
   root: {
     kind: "object",

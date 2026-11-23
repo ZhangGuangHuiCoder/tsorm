@@ -1,9 +1,9 @@
-// 基础增删改查：默认值、唯一查询、原子更新、upsert、批量写入、标量类型和约束错误。
+// Basic CRUD: defaults, unique lookups, atomic updates, upsert, bulk writes, scalar types and constraint errors.
 import { expect, test } from "bun:test";
 import { eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
 
 eachDatabase("crud", (ctx) => {
-  // 创建时应用默认值，并返回实际写入的记录
+  // Applies defaults on create and returns the actual written row
   test("create applies defaults and returns the written row", async () => {
     const user = await ctx.db.user.create({ data: { email: "alice@example.com" } });
     expect(user.id).toBeNumber();
@@ -20,19 +20,19 @@ eachDatabase("crud", (ctx) => {
     expect(post).toMatchObject({ published: false, views: 0, content: null, reviewerId: null });
   });
 
-  // @auto 主键不允许显式赋值
+  // @auto primary keys cannot be assigned explicitly
   test("create rejects an explicit @auto id", async () => {
     await expectOrmError(ctx.db.user.create({ data: { id: 99, email: "x@example.com" } as any }), "VALIDATION");
   });
 
-  // 拒绝未知字段、类型错误和非法枚举值
+  // Rejects unknown fields, wrong types and invalid enum values
   test("create rejects unknown fields and wrong types", async () => {
     await expectOrmError(ctx.db.user.create({ data: { email: "a@x.com", nope: 1 } as any }), "VALIDATION");
     await expectOrmError(ctx.db.user.create({ data: { email: 42 } as any }), "VALIDATION");
     await expectOrmError(ctx.db.user.create({ data: { email: "a@x.com", role: "owner" } as any }), "VALIDATION");
   });
 
-  // create 支持 select / include / omit 投影
+  // create supports select / include / omit projections
   test("create with select, include and omit projections", async () => {
     const selected = await ctx.db.user.create({
       data: { email: "sel@example.com", name: "Sel" },
@@ -55,7 +55,7 @@ eachDatabase("crud", (ctx) => {
     expect(included.posts[0].title).toBe("P");
   });
 
-  // 按主键、@unique 字段和复合键查询唯一记录
+  // findUnique by primary key, @unique field and composite keys
   test("findUnique by primary key, @unique field and composite keys", async () => {
     const user = await makeUser(ctx.db, { email: "u@example.com" });
     expect((await ctx.db.user.findUnique({ where: { id: user.id } }))?.email).toBe("u@example.com");
@@ -74,13 +74,13 @@ eachDatabase("crud", (ctx) => {
     expect(await ctx.db.slot.findUnique({ where: { owner: "bob", slot: 1 } })).not.toBeNull();
   });
 
-  // findUnique 的 where 必须是完整的唯一键
+  // findUnique requires a complete unique key as where
   test("findUnique requires a complete unique key", async () => {
     await expectOrmError(ctx.db.user.findUnique({ where: { name: "x" } as any }), "VALIDATION");
     await expectOrmError(ctx.db.membership.findUnique({ where: { organization: "acme" } as any }), "VALIDATION");
   });
 
-  // OrThrow 系列查询未命中时抛出 NOT_FOUND
+  // OrThrow variants raise NOT_FOUND on miss
   test("OrThrow variants raise NOT_FOUND", async () => {
     await expectOrmError(ctx.db.user.findUniqueOrThrow({ where: { id: 404 } }), "NOT_FOUND");
     await expectOrmError(ctx.db.user.findFirstOrThrow({ where: { name: "nobody" } }), "NOT_FOUND");
@@ -88,7 +88,7 @@ eachDatabase("crud", (ctx) => {
     expect((await ctx.db.user.findFirstOrThrow({ where: { name: "found" } })).id).toBe(user.id);
   });
 
-  // findFirst 遵循 where 和 orderBy
+  // findFirst honors where and orderBy
   test("findFirst honours where and orderBy", async () => {
     await makeUser(ctx.db, { name: "b", age: 20 });
     await makeUser(ctx.db, { name: "a", age: 30 });
@@ -97,7 +97,7 @@ eachDatabase("crud", (ctx) => {
     expect(await ctx.db.user.findFirst({ where: { age: { gt: 99 } } })).toBeNull();
   });
 
-  // update 写入标量字段并刷新 @updatedAt
+  // update writes scalar fields and bumps @updatedAt
   test("update writes scalar fields and bumps @updatedAt", async () => {
     const user = await ctx.db.user.create({
       data: { email: "upd@example.com", name: "Before" },
@@ -109,13 +109,13 @@ eachDatabase("crud", (ctx) => {
     expect(updated.createdAt).toEqual(user.createdAt);
   });
 
-  // 更新或删除不存在的记录时抛出 NOT_FOUND
+  // update and delete raise NOT_FOUND for missing records
   test("update and delete raise NOT_FOUND for missing records", async () => {
     await expectOrmError(ctx.db.user.update({ where: { id: 404 }, data: { name: "x" } }), "NOT_FOUND");
     await expectOrmError(ctx.db.user.delete({ where: { id: 404 } }), "NOT_FOUND");
   });
 
-  // delete 返回被删除的记录
+  // delete returns the deleted row
   test("delete returns the deleted row", async () => {
     const user = await makeUser(ctx.db, { name: "gone" });
     const deleted = await ctx.db.user.delete({ where: { id: user.id }, select: { name: true } });
@@ -123,7 +123,7 @@ eachDatabase("crud", (ctx) => {
     expect(await ctx.db.user.count()).toBe(0);
   });
 
-  // 原子数值运算：increment / decrement / multiply / divide / set
+  // Atomic number operations: increment / decrement / multiply / divide / set
   test("atomic number operations", async () => {
     const user = await makeUser(ctx.db);
     const post = await ctx.db.post.create({ data: { title: "n", authorId: user.id, views: 10 } });
@@ -137,7 +137,7 @@ eachDatabase("crud", (ctx) => {
     expect(await step({ views: { set: 1 } })).toEqual({ views: 1 });
   });
 
-  // 整数除法向零截断，除数为零时报错
+  // Integer division truncates toward zero and rejects zero divisors
   test("integer division truncates toward zero and rejects zero divisors", async () => {
     const user = await makeUser(ctx.db);
     const post = await ctx.db.post.create({ data: { title: "n", authorId: user.id, views: -7 } });
@@ -149,7 +149,7 @@ eachDatabase("crud", (ctx) => {
     await expectOrmError(ctx.db.post.update({ where: { id: post.id }, data: { views: { divide: 0 } } }), "VALIDATION");
   });
 
-  // NULL 参与原子运算结果仍为 NULL
+  // Atomic operations on NULL stay NULL
   test("atomic operations on NULL stay NULL", async () => {
     const user = await makeUser(ctx.db);
     const updated = await ctx.db.user.update({
@@ -159,7 +159,7 @@ eachDatabase("crud", (ctx) => {
     expect(updated.age).toBeNull();
   });
 
-  // 整数运算溢出时抛出 NUMERIC_OVERFLOW 并回滚
+  // Overflowing integer arithmetic raises NUMERIC_OVERFLOW and rolls back
   test("overflowing integer arithmetic raises NUMERIC_OVERFLOW and rolls back", async () => {
     const user = await makeUser(ctx.db);
     const post = await ctx.db.post.create({
@@ -169,7 +169,7 @@ eachDatabase("crud", (ctx) => {
     expect((await ctx.db.post.findUniqueOrThrow({ where: { id: post.id } })).views).toBe(Number.MAX_SAFE_INTEGER - 1);
   });
 
-  // upsert：不存在时创建，存在时更新
+  // upsert: creates when missing, updates when present
   test("upsert creates when missing and updates when present", async () => {
     const created = await ctx.db.user.upsert({
       where: { email: "up@example.com" },
@@ -186,7 +186,7 @@ eachDatabase("crud", (ctx) => {
     expect(await ctx.db.user.count()).toBe(1);
   });
 
-  // upsert 的 update 为空时原样返回已有记录（回归：PostgreSQL 曾报错）
+  // upsert with an empty update returns the existing row unchanged (regression: PostgreSQL used to error)
   test("upsert with an empty update returns the existing row unchanged", async () => {
     const user = await makeUser(ctx.db, { email: "same@example.com", name: "Keep" });
     const row = await ctx.db.user.upsert({
@@ -197,7 +197,7 @@ eachDatabase("crud", (ctx) => {
     expect(row).toMatchObject({ id: user.id, name: "Keep" });
   });
 
-  // 按复合主键 upsert
+  // upsert on a composite key
   test("upsert on a composite key", async () => {
     const key = { organization: "acme", email: "m@example.com" };
     await ctx.db.membership.upsert({
@@ -213,7 +213,7 @@ eachDatabase("crud", (ctx) => {
     expect(row.level).toBe(6);
   });
 
-  // createMany 批量插入并返回条数
+  // createMany inserts in bulk and reports the count
   test("createMany inserts in bulk and reports the count", async () => {
     expect(await ctx.db.user.createMany({ data: [] })).toEqual({ count: 0 });
     const result = await ctx.db.user.createMany({
@@ -223,14 +223,14 @@ eachDatabase("crud", (ctx) => {
     expect(await ctx.db.user.count()).toBe(3);
   });
 
-  // createMany 遇到唯一冲突时整批回滚
+  // createMany rolls back every row on a unique violation
   test("createMany rolls back every row on a unique violation", async () => {
     await makeUser(ctx.db, { email: "dup@x.com" });
     await expectOrmError(ctx.db.user.createMany({ data: [{ email: "new@x.com" }, { email: "dup@x.com" }] }), "UNIQUE_CONSTRAINT");
     expect(await ctx.db.user.count()).toBe(1);
   });
 
-  // skipDuplicates 跳过已存在和批内重复的记录
+  // skipDuplicates skips existing and in-batch duplicates
   test("createMany with skipDuplicates skips existing and in-batch duplicates", async () => {
     await makeUser(ctx.db, { email: "dup@x.com" });
     const result = await ctx.db.user.createMany({
@@ -241,7 +241,7 @@ eachDatabase("crud", (ctx) => {
     expect(await ctx.db.user.count()).toBe(3);
   });
 
-  // createManyAndReturn 返回全部新建记录
+  // createManyAndReturn returns every created row
   test("createManyAndReturn returns every created row", async () => {
     const rows = await ctx.db.user.createManyAndReturn({
       data: [{ email: "r1@x.com" }, { email: "r2@x.com" }],
@@ -259,7 +259,7 @@ eachDatabase("crud", (ctx) => {
     }
   });
 
-  // updateMany 的 count 包含值未变化的匹配行
+  // updateMany's count includes matching rows whose values did not change
   test("updateMany updates matching rows and counts unchanged matches", async () => {
     await ctx.db.user.createMany({
       data: [
@@ -288,7 +288,7 @@ eachDatabase("crud", (ctx) => {
     ).toEqual([11, 21, 31]);
   });
 
-  // 即使过滤字段被改写，updateManyAndReturn 仍返回这些记录
+  // updateManyAndReturn returns rows even when the filter field changed
   test("updateManyAndReturn returns rows even when the filter field changed", async () => {
     const user = await makeUser(ctx.db);
     await ctx.db.post.createMany({
@@ -309,7 +309,7 @@ eachDatabase("crud", (ctx) => {
     }
   });
 
-  // deleteMany 删除匹配的记录，空条件删除全部
+  // deleteMany removes matching rows; an empty where deletes all
   test("deleteMany removes matching rows", async () => {
     await ctx.db.user.createMany({
       data: [{ email: "a@x.com" }, { email: "b@x.com" }, { email: "c@y.com" }],
@@ -322,7 +322,7 @@ eachDatabase("crud", (ctx) => {
     });
   });
 
-  // updateMany 和 updateManyAndReturn 必须显式提供非空 where
+  // updateMany and updateManyAndReturn require an explicit non-empty where
   test("bulk updates require where", async () => {
     await expectOrmError((ctx.db.user.updateMany as any)({ data: { name: "x" } }), "VALIDATION");
     await expectOrmError(ctx.db.user.updateMany({ where: {}, data: { name: "x" } }), "VALIDATION");
@@ -330,7 +330,7 @@ eachDatabase("crud", (ctx) => {
     await expectOrmError(ctx.db.post.updateManyAndReturn({ where: {}, data: { views: 1 } }), "VALIDATION");
   });
 
-  // deleteMany 和 forceDeleteMany 必须显式提供非空 where
+  // deleteMany and forceDeleteMany require an explicit non-empty where
   test("deleteMany and forceDeleteMany require where", async () => {
     await expectOrmError((ctx.db.user.deleteMany as any)(), "VALIDATION");
     await expectOrmError(ctx.db.user.deleteMany({ where: {} }), "VALIDATION");
@@ -338,7 +338,7 @@ eachDatabase("crud", (ctx) => {
     await expectOrmError(ctx.db.user.forceDeleteMany({ where: {} }), "VALIDATION");
   });
 
-  // count 支持 where 与 distinct
+  // count supports where and distinct
   test("count with where and distinct", async () => {
     await ctx.db.user.createMany({
       data: [
@@ -352,7 +352,7 @@ eachDatabase("crud", (ctx) => {
     expect(await ctx.db.user.count({ distinct: ["name"] })).toBe(2);
   });
 
-  // 唯一约束冲突映射为 UNIQUE_CONSTRAINT
+  // Unique constraint violations map to UNIQUE_CONSTRAINT
   test("unique constraint violations map to UNIQUE_CONSTRAINT", async () => {
     await makeUser(ctx.db, { email: "taken@example.com" });
     await expectOrmError(makeUser(ctx.db, { email: "taken@example.com" }), "UNIQUE_CONSTRAINT");
@@ -360,12 +360,12 @@ eachDatabase("crud", (ctx) => {
     await expectOrmError(ctx.db.slot.create({ data: { owner: "o", slot: 1 } }), "UNIQUE_CONSTRAINT");
   });
 
-  // 外键约束冲突映射为 FOREIGN_KEY_CONSTRAINT
+  // Foreign key violations map to FOREIGN_KEY_CONSTRAINT
   test("foreign key violations map to FOREIGN_KEY_CONSTRAINT", async () => {
     await expectOrmError(ctx.db.post.create({ data: { title: "orphan", authorId: 123456 } }), "FOREIGN_KEY_CONSTRAINT");
   });
 
-  // uuid() 默认值、@map 列名，以及 decimal / bigint / bytes 读写往返
+  // uuid() defaults, @map columns, and decimal / bigint / bytes round-trip
   test("uuid() defaults, @map columns, decimal, bigint and bytes round-trip", async () => {
     const payload = new Uint8Array([0, 1, 2, 254, 255]);
     const product = await ctx.db.product.create({
@@ -389,13 +389,13 @@ eachDatabase("crud", (ctx) => {
     expect(bumped.stock).toBe("9007199254740990");
   });
 
-  // 超出声明精度或小数位数的 decimal 被拒绝
+  // Decimal values beyond the declared scale are rejected
   test("decimal values beyond the declared scale are rejected", async () => {
     await expectOrmError(ctx.db.product.create({ data: { sku: "S", price: "1.234" } }), "VALIDATION");
     await expectOrmError(ctx.db.product.create({ data: { sku: "S", price: "123456789.00" } }), "VALIDATION");
   });
 
-  // int 字段拒绝非安全整数和小数
+  // int fields reject unsafe integers and decimals
   test("int fields reject unsafe integers", async () => {
     await expectOrmError(makeUser(ctx.db, { age: 2 ** 60 }), "VALIDATION");
     await expectOrmError(makeUser(ctx.db, { age: 1.5 }), "VALIDATION");

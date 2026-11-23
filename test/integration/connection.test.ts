@@ -110,7 +110,7 @@ test("SQLite accepts file URLs and rejects legacy filename options", async () =>
   const runtime = await initialized(sqlite({ connection: "file::memory:" }), schema).connect();
   await runtime.close();
 });
-// 驱动选项由适配器固定：URL 里的 dateStrings=true 不会让日期字段变成纯文本，读写两端都是 Date。
+// Driver options are fixed by the adapter: dateStrings=true in the URL does not turn datetime fields into plain text; both read and write sides are Date.
 for (const target of targets.filter((item) => {
   return item === "mysql" || item === "mariadb";
 })) {
@@ -122,7 +122,7 @@ for (const target of targets.filter((item) => {
     });
     try {
       const at = new Date("2026-01-02T03:04:05.678Z");
-      // create 在 MySQL 上通过回读返回值，写入后立即经过日期解码。
+      // On MySQL, create returns values via read-back, so dates are decoded right after writing.
       const created = await db.event.create({ data: { at } });
       expect(created.at).toEqual(at);
       expect((await db.event.findFirstOrThrow()).at).toEqual(at);

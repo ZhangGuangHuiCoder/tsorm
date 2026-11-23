@@ -1,4 +1,4 @@
-// 十进制与 bigint 在真实数据库上的边界：整数和补零、负零、精度、标度、NULL 与分组。
+// Decimal and bigint boundaries on real databases: integers and zero-padding, negative zero, precision, scale, NULL and grouping.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { createClient } from "../../src/core/client.js";
 import { parseSchema } from "../../src/schema/index.js";

@@ -1,9 +1,9 @@
-// 聚合与分组：aggregate、groupBy、having 及其参数校验。
+// Aggregations and grouping: aggregate, groupBy, having and their parameter validation.
 import { beforeEach, expect, test } from "bun:test";
 import { eachDatabase, expectOrmError } from "../helpers/client.js";
 
 eachDatabase("aggregations", (ctx) => {
-  // 两个作者各两篇文章，views 共 100，其中一篇 rating 为 NULL。
+  // Two authors each have two posts, total views 100, one rating is NULL.
   beforeEach(async () => {
     const a = await ctx.db.user.create({ data: { email: "a@x.com", name: "A" } });
     const b = await ctx.db.user.create({ data: { email: "b@x.com", name: "B" } });
@@ -17,7 +17,7 @@ eachDatabase("aggregations", (ctx) => {
     });
   });
 
-  // aggregate：_count / _sum / _avg / _min / _max
+  // aggregate: _count / _sum / _avg / _min / _max
   test("aggregate count, sum, avg, min and max", async () => {
     const result = await ctx.db.post.aggregate({
       _count: true,
@@ -35,13 +35,13 @@ eachDatabase("aggregations", (ctx) => {
     });
   });
 
-  // 按字段计数时跳过 NULL
+  // Field counts skip NULLs
   test("aggregate field counts skip NULLs", async () => {
     const result = await ctx.db.post.aggregate({ _count: { _all: true, rating: true } });
     expect(result._count).toEqual({ _all: 4, rating: 3 });
   });
 
-  // 空数据集上的聚合结果
+  // Aggregation results on empty datasets
   test("aggregate over an empty set", async () => {
     const result = await ctx.db.post.aggregate({
       where: { views: { gt: 1000 } },
@@ -58,7 +58,7 @@ eachDatabase("aggregations", (ctx) => {
     });
   });
 
-  // 先应用 where / orderBy / skip / take，再聚合
+  // where / orderBy / skip / take apply before aggregating
   test("aggregate applies where, orderBy, skip and take before aggregating", async () => {
     const result = await ctx.db.post.aggregate({
       where: { published: true },
@@ -69,12 +69,12 @@ eachDatabase("aggregations", (ctx) => {
     expect(result._sum.views).toBe(60);
   });
 
-  // aggregate 至少要选择一种聚合
+  // aggregate requires at least one aggregation
   test("aggregate requires at least one aggregation", async () => {
     await expectOrmError(ctx.db.post.aggregate({} as any), "VALIDATION");
   });
 
-  // groupBy 搭配聚合、having 和排序
+  // groupBy with aggregates, having and ordering
   test("groupBy with aggregates, having and ordering", async () => {
     const groups = await ctx.db.post.groupBy({
       by: ["authorId"],
@@ -101,7 +101,7 @@ eachDatabase("aggregations", (ctx) => {
     expect(having[0]._sum.views).toBe(60);
   });
 
-  // 按多个字段分组，并带 where 和分页
+  // Group by multiple fields with where and pagination
   test("groupBy several fields with where and pagination", async () => {
     const groups = await ctx.db.post.groupBy({
       by: ["authorId", "published"],
@@ -121,7 +121,7 @@ eachDatabase("aggregations", (ctx) => {
     ]);
   });
 
-  // groupBy 参数校验规则
+  // groupBy validation rules
   test("groupBy validation rules", async () => {
     await expectOrmError(ctx.db.post.groupBy({ by: [], _count: true } as any), "VALIDATION");
     await expectOrmError(ctx.db.post.groupBy({ by: ["authorId", "authorId"], _count: true }), "VALIDATION");

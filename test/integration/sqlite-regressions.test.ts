@@ -1,4 +1,4 @@
-// SQLite 范围的回归用例：事务生命周期、复合主键、迁移数据源，以及历次审查发现的跨模块缺口。
+// SQLite regressions: transaction lifecycle, composite primary keys, migration datasource, and cross-module gaps found in past reviews.
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -145,7 +145,7 @@ describe("transaction lifecycle regressions", () => {
         },
       },
     });
-    // 先触发一次操作建立连接，再验证并发关闭共享同一次释放。
+    // Trigger one operation first to establish the connection, then verify concurrent closes share the same release.
     await db.$transaction(async () => {});
     const first = db.$close();
     await started.promise;
@@ -187,7 +187,7 @@ describe("transaction lifecycle regressions", () => {
         },
       },
     });
-    // 先触发一次操作建立连接，再验证关闭错误的传播。
+    // Trigger one operation first to establish the connection, then verify close error propagation.
     await db.$transaction(async () => {});
     const results = Promise.allSettled([db.$close(), db.$extend().$close()]);
     finish.resolve();
@@ -270,7 +270,7 @@ describe("migration datasource regressions", () => {
   });
 });
 
-// 以下用例来自历次全量审查，同样只依赖 SQLite。
+// The following tests come from full audits, also relying only on SQLite.
 test("decimal foreign keys preserve precision and reject incompatible explicit columns", () => {
   const schema = parseSchema("model Parent { id: decimal(5, 2) @id } model Child { id: int @id parent: Parent }");
   expect(schema.tables.Child.columns.parentId.precision).toBe(5);

@@ -1,5 +1,5 @@
-// DDL 字面量的转义与方言差异：单引号必须加倍闭合，空值与布尔在三库写法不同，
-// 默认值、枚举约束与注释三条渲染路径共用同一套转义。
+// DDL literal escaping and dialect differences: single quotes must be doubled, null and boolean are written differently across the three databases,
+// defaults, enum constraints and comments share the same escaping across all three rendering paths.
 import { describe, expect, test } from "bun:test";
 import { literal } from "../../src/shared/index.js";
 import { postgresLiteral } from "../../src/adapters/postgres/driver.js";
@@ -79,7 +79,7 @@ model Note {
   });
 
   test("a quoted value cannot terminate the surrounding literal early", () => {
-    // 未转义时 `DEFAULT 'O'Brien'` 会在 O 之后闭合，后面的内容会被当成 SQL 解析。
+    // Without escaping, `DEFAULT 'O'Brien'` would close after O, and the rest would be parsed as SQL.
     for (const sql of [mysqlSchemaSQL(schema), postgresSchemaSQL(schema), sqliteSchemaSQL(schema)]) {
       expect(sql.join("\n")).not.toContain("'O'Brien'");
     }

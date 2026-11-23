@@ -1,16 +1,16 @@
-// where 过滤：比较运算、字符串匹配、NULL 语义、逻辑组合和关系过滤。
+// where filtering: comparison operators, string matching, NULL semantics, logical combinations and relation filters.
 import { beforeEach, expect, test } from "bun:test";
 import { eachDatabase, expectOrmError } from "../helpers/client.js";
 
 eachDatabase("filters", (ctx) => {
-  /** 按邮箱排序，返回匹配用户的 name 列表。 */
+  /** Returns the name list of matching users, ordered by email. */
   const names = async (where: any) => {
     return (await ctx.db.user.findMany({ where, orderBy: { email: "asc" } })).map((u) => {
       return u.name;
     });
   };
 
-  // 每个用例前准备四个用户，其中包含 name 或 age 为 NULL 的记录。
+  // Prepares four users before each test, including records with name or age NULL.
   beforeEach(async () => {
     await ctx.db.user.createMany({
       data: [
@@ -22,37 +22,37 @@ eachDatabase("filters", (ctx) => {
     });
   });
 
-  // 相等比较：裸值与 equals
+  // Equality: bare values and equals
   test("equality, bare values and equals", async () => {
     expect(await names({ name: "Bob" })).toEqual(["Bob"]);
     expect(await names({ name: { equals: "Bob" } })).toEqual(["Bob"]);
     expect(await names({ role: "admin" })).toEqual(["Alice"]);
   });
 
-  // NULL 匹配与 not
+  // NULL matching and not
   test("null matching and not", async () => {
     expect(await names({ age: null })).toEqual(["Carol"]);
     expect(await names({ name: null })).toEqual([null]);
     expect(await names({ name: { not: null } })).toEqual(["Alice", "Bob", "Carol"]);
-    // { not: x } 同样会匹配 NULL
+    // { not: x } also matches NULL
     expect(await names({ age: { not: 20 } })).toEqual(["Alice", "Carol", null]);
   });
 
-  // 对非空字段使用 null 过滤会报错
+  // Filtering a required field with null is rejected
   test("null on a required field is rejected", async () => {
     await expectOrmError(ctx.db.user.findMany({ where: { email: null } as any }), "VALIDATION");
   });
 
-  // in / notIn，包括空列表
+  // in / notIn, including empty lists
   test("in and notIn, including empty lists", async () => {
     expect(await names({ age: { in: [20, 40] } })).toEqual(["Bob", null]);
-    // 取反条件包含 NULL，与 { not: x } 一致
+    // Negated conditions include NULL, consistent with { not: x }
     expect(await names({ age: { notIn: [20, 40] } })).toEqual(["Alice", "Carol"]);
     expect(await names({ age: { in: [] } })).toEqual([]);
     expect((await names({ age: { notIn: [] } })).length).toBe(4);
   });
 
-  // 数字、字符串和日期的比较运算
+  // Comparisons on numbers, strings and dates
   test("comparisons on numbers, strings and dates", async () => {
     expect(await names({ age: { gt: 20 } })).toEqual(["Alice", null]);
     expect(await names({ age: { gte: 20, lt: 40 } })).toEqual(["Alice", "Bob"]);
@@ -62,7 +62,7 @@ eachDatabase("filters", (ctx) => {
     expect(await names({ createdAt: { gt: new Date("2999-01-01T00:00:00") } })).toEqual([]);
   });
 
-  // 字符串匹配：contains / startsWith / endsWith
+  // String matching: contains / startsWith / endsWith
   test("string matching with contains, startsWith and endsWith", async () => {
     expect(await names({ name: { contains: "o" } })).toEqual(["Bob", "Carol"]);
     expect(await names({ name: { startsWith: "Al" } })).toEqual(["Alice"]);
@@ -70,14 +70,14 @@ eachDatabase("filters", (ctx) => {
     expect(await names({ email: { endsWith: "@x.com" }, name: { startsWith: "C" } })).toEqual(["Carol"]);
   });
 
-  // mode: 'insensitive' 忽略大小写
+  // mode: 'insensitive' ignores case
   test("case-insensitive mode", async () => {
     expect(await names({ name: { equals: "alice", mode: "insensitive" } })).toEqual(["Alice"]);
     expect(await names({ name: { contains: "AR", mode: "insensitive" } })).toEqual(["Carol"]);
     expect(await names({ name: { startsWith: "bo", mode: "insensitive" } })).toEqual(["Bob"]);
   });
 
-  // 模式中的 LIKE 通配符（% _ !）按字面量匹配
+  // LIKE wildcards (% _ !) in patterns are matched literally
   test("LIKE wildcards in the pattern are matched literally", async () => {
     await ctx.db.user.createMany({
       data: [
@@ -93,13 +93,13 @@ eachDatabase("filters", (ctx) => {
     expect(await names({ name: { endsWith: "!" } })).toEqual(["wow!"]);
   });
 
-  // AND / OR / NOT 组合条件
+  // AND / OR / NOT combined conditions
   test("AND, OR and NOT combinations", async () => {
     expect(await names({ OR: [{ name: "Alice" }, { age: 40 }] })).toEqual(["Alice", null]);
     expect(await names({ AND: [{ age: { gte: 20 } }, { age: { lte: 30 } }] })).toEqual(["Alice", "Bob"]);
     expect(await names({ NOT: { name: { startsWith: "A" } } })).toEqual(["Bob", "Carol", null]);
     expect(await names({ NOT: { OR: [{ name: "Alice" }, { name: "Bob" }] } })).toEqual(["Carol", null]);
-    // NOT 只接受单个条件对象，不接受数组。
+    // NOT only accepts a single condition object, not an array.
     await expectOrmError(ctx.db.user.findMany({ where: { NOT: [{ name: "Alice" }] } as any }), "VALIDATION");
     expect(
       await names({
@@ -108,18 +108,18 @@ eachDatabase("filters", (ctx) => {
     ).toEqual(["Alice", "Bob"]);
   });
 
-  // 空 AND 恒为真，空 OR 恒为假
+  // Empty AND is always true, empty OR is always false
   test("empty AND is always true and empty OR always false", async () => {
     expect((await names({ AND: [] })).length).toBe(4);
     expect(await names({ OR: [] })).toEqual([]);
   });
 
-  // not 内嵌子条件
+  // not with a nested filter
   test("not with a nested filter", async () => {
     expect(await names({ age: { not: { gte: 30 } } })).toEqual(["Bob", "Carol"]);
   });
 
-  // where 嵌套超过上限时报错
+  // Filters reject excessive nesting
   test("filters reject excessive nesting", async () => {
     let where: any = { name: "Alice" };
     for (let i = 0; i < 20; i++) {
@@ -128,13 +128,13 @@ eachDatabase("filters", (ctx) => {
     await expectOrmError(ctx.db.user.findMany({ where }), "VALIDATION");
   });
 
-  // 拒绝未知字段和未知运算符
+  // Rejects unknown fields and unknown operators
   test("unknown fields and operators are rejected", async () => {
     await expectOrmError(ctx.db.user.findMany({ where: { nope: 1 } as any }), "VALIDATION");
     await expectOrmError(ctx.db.user.findMany({ where: { age: { like: 1 } } as any }), "VALIDATION");
   });
 
-  // 关系过滤：some / none / every
+  // Relation filters: some / none / every
   test("relation filters: some, none and every", async () => {
     const [alice, bob] = await ctx.db.user.findMany({ orderBy: { email: "asc" }, take: 2 });
     await ctx.db.post.createMany({
@@ -148,11 +148,11 @@ eachDatabase("filters", (ctx) => {
     expect(await names({ posts: { some: {} } })).toEqual(["Alice", "Bob"]);
     expect(await names({ posts: { none: {} } })).toEqual(["Carol", null]);
     expect(await names({ posts: { none: { published: false } } })).toEqual(["Bob", "Carol", null]);
-    // 没有文章的用户也满足 every（空集上恒为真）
+    // Users with no posts also satisfy every (vacuously true on empty sets)
     expect(await names({ posts: { every: { published: true } } })).toEqual(["Bob", "Carol", null]);
   });
 
-  // 对一关系过滤：is / isNot
+  // Relation filters: is / isNot on to-one relations
   test("relation filters: is and isNot on to-one relations", async () => {
     const [alice, bob] = await ctx.db.user.findMany({ orderBy: { email: "asc" }, take: 2 });
     await ctx.db.post.create({
@@ -177,7 +177,7 @@ eachDatabase("filters", (ctx) => {
     await expectOrmError(ctx.db.user.findMany({ where: { profile: null } as any }), "VALIDATION");
   });
 
-  // 经由多对多和多层关系过滤
+  // Filter through many-to-many and nested relations
   test("relation filters through many-to-many and nested relations", async () => {
     const [alice] = await ctx.db.user.findMany({ orderBy: { email: "asc" }, take: 1 });
     await ctx.db.post.create({
@@ -207,7 +207,7 @@ eachDatabase("filters", (ctx) => {
     ).toEqual(["orm", "ts"]);
   });
 
-  // 外键字段可直接用于过滤
+  // Foreign key fields work directly in filters
   test("foreign keys work directly in filters", async () => {
     const [alice] = await ctx.db.user.findMany({ orderBy: { email: "asc" }, take: 1 });
     await ctx.db.post.create({ data: { title: "fk", authorId: alice.id } });

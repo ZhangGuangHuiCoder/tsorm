@@ -1,4 +1,4 @@
-// 事务：提交与回滚、自动加入事务、失败语义、嵌套、超时和隔离级别。
+// Transactions: commit and rollback, automatic joining, failure semantics, nesting, timeout and isolation levels.
 import { describe, expect, test } from "bun:test";
 import { OrmError, type RuntimeAdapter, type Session } from "../../src/index.js";
 import { sqlite } from "../../src/adapters/sqlite/index.js";
@@ -103,7 +103,7 @@ describe("transaction connection wait", () => {
 });
 
 eachDatabase("transactions", (ctx) => {
-  // 回调正常返回时提交，并透传返回值
+  // Commits when the callback returns normally and passes through its return value
   test("commits when the callback returns and passes its result through", async () => {
     const result = await ctx.db.$transaction(async (tx) => {
       const user = await tx.user.create({ data: { email: "tx@x.com" } });
@@ -114,7 +114,7 @@ eachDatabase("transactions", (ctx) => {
     expect(await ctx.db.post.count({ where: { authorId: result } })).toBe(1);
   });
 
-  // 回调抛错时回滚，并原样抛出该错误
+  // Rolls back when the callback throws and re-throws the error as-is
   test("rolls back when the callback throws and preserves the error", async () => {
     const boom = new Error("boom");
     const caught = await ctx.db
@@ -129,7 +129,7 @@ eachDatabase("transactions", (ctx) => {
     expect(await ctx.db.user.count()).toBe(0);
   });
 
-  // 回调内直接使用根客户端也会加入当前事务
+  // Root client calls inside the callback join the current transaction
   test("root client calls inside the callback join the transaction", async () => {
     await ctx.db
       .$transaction(async () => {
@@ -141,7 +141,7 @@ eachDatabase("transactions", (ctx) => {
     expect(await ctx.db.user.count()).toBe(0);
   });
 
-  // 事务内的读取能看到本事务未提交的写入
+  // Reads inside a transaction see its own uncommitted writes
   test("reads inside a transaction see its own uncommitted writes", async () => {
     await ctx.db.$transaction(async (tx) => {
       const user = await tx.user.create({ data: { email: "see@x.com", name: "v1" } });
@@ -150,7 +150,7 @@ eachDatabase("transactions", (ctx) => {
     });
   });
 
-  // 语句失败后即使捕获错误，事务也只能回滚
+  // A failed statement forces rollback even if the error is caught
   test("a failed statement aborts the transaction even if the error is caught", async () => {
     await makeUser(ctx.db, { email: "dup@x.com" });
     const error = await ctx.db
@@ -167,7 +167,7 @@ eachDatabase("transactions", (ctx) => {
     expect(await ctx.db.user.count()).toBe(1);
   });
 
-  // 事务结束后继续使用 tx 抛出 TRANSACTION_CLOSED
+  // Using tx after the transaction ends raises TRANSACTION_CLOSED
   test("using tx after the transaction ends raises TRANSACTION_CLOSED", async () => {
     let leaked: any;
     await ctx.db.$transaction(async (tx) => {
@@ -176,7 +176,7 @@ eachDatabase("transactions", (ctx) => {
     await expectOrmError(leaked.user.count(), "TRANSACTION_CLOSED");
   });
 
-  // 嵌套 $transaction 加入外层事务
+  // Nested $transaction joins the outer transaction
   test("nested $transaction joins the outer transaction", async () => {
     await ctx.db
       .$transaction(async (tx) => {
@@ -190,7 +190,7 @@ eachDatabase("transactions", (ctx) => {
     expect(await ctx.db.user.count()).toBe(0);
   });
 
-  // 嵌套事务不能设置 timeout / maxWait
+  // Nested transactions cannot set timeout / maxWait
   test("nested transactions cannot set timing options", async () => {
     const error = await ctx.db
       .$transaction(async () => {
@@ -202,7 +202,7 @@ eachDatabase("transactions", (ctx) => {
     expect(error.code).toBe("TRANSACTION_OPTIONS");
   });
 
-  // 同一事务内的并发操作串行执行
+  // Concurrent operations inside one transaction run serially
   test("concurrent operations inside one transaction run serially", async () => {
     await ctx.db.$transaction(async (tx) => {
       await Promise.all(
@@ -214,7 +214,7 @@ eachDatabase("transactions", (ctx) => {
     expect(await ctx.db.user.count()).toBe(10);
   });
 
-  // 超过 timeout 的事务被回滚
+  // Timeout rolls back a long transaction
   test("timeout rolls back a long transaction", async () => {
     const error = await ctx.db
       .$transaction(
@@ -233,7 +233,7 @@ eachDatabase("transactions", (ctx) => {
     expect(await ctx.db.user.count()).toBe(0);
   });
 
-  // 隔离级别遵循适配器能力，不支持时抛出 UNSUPPORTED_CAPABILITY
+  // Isolation levels follow the adapter capabilities, raise UNSUPPORTED_CAPABILITY when unsupported
   test("isolation levels follow the adapter capabilities", async () => {
     const levels = ctx.db.$capabilities.isolationLevels;
     for (const level of ["read committed", "repeatable read", "serializable"] as const) {
@@ -254,7 +254,7 @@ eachDatabase("transactions", (ctx) => {
     }
   });
 
-  // 事务内的 findManyAndCount 需要快照级别的隔离
+  // findManyAndCount inside a transaction needs snapshot isolation
   test("findManyAndCount requires a snapshot isolation level inside a transaction", async () => {
     await makeUser(ctx.db);
     const ok = await ctx.db.$transaction(
@@ -276,7 +276,7 @@ eachDatabase("transactions", (ctx) => {
     }
   });
 
-  // 原生 SQL 也参与事务
+  // Raw queries also participate in the transaction
   test("raw queries participate in the transaction", async () => {
     const user = await makeUser(ctx.db, { name: "raw" });
     const table = ctx.target === "mysql" || ctx.target === "mariadb" ? "`app_User`" : '"app_User"';
@@ -289,13 +289,13 @@ eachDatabase("transactions", (ctx) => {
       .catch((e) => {
         return e;
       });
-    // 回滚必须由主动抛出的 undo 触发，而非 SQL 失败（否则表名错误时用例会在吞错后空转通过）
+    // Rollback must be triggered by the intentionally thrown undo, not by SQL failure (otherwise tests with bad table names would silently pass after swallowing the error)
     expect(caught).toBeInstanceOf(Error);
     expect(caught.message).toBe("undo");
     expect(await ctx.db.user.count()).toBe(1);
   });
 
-  // 事务内不能调用 $close
+  // $close cannot be called inside a transaction
   test("$close cannot be called inside a transaction", async () => {
     await expectOrmError(
       ctx.db.$transaction(async () => {
@@ -307,7 +307,7 @@ eachDatabase("transactions", (ctx) => {
 });
 
 import { sql } from "../../src/index.js";
-/** 把可信的标识符作为 SQL 文本（而不是参数）拼进原生模板。 */
+/** Embeds a trusted identifier as SQL text (not a parameter) into raw templates. */
 function rawIdent(text: string) {
   const strings = Object.assign([text], { raw: [text] }) as unknown as TemplateStringsArray;
   return sql(strings);

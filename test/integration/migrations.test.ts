@@ -1,5 +1,5 @@
-// 版本化迁移：migrate / deploy / status / resolve / diff / push 的完整流程。
-// 每个用例使用独立的沙箱数据库和临时目录。
+// Versioned migrations: the full flow of migrate / deploy / status / resolve / diff / push.
+// Each test uses an isolated sandbox database and a temporary directory.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +11,7 @@ import { providerFor } from "../../src/adapters/registry.js";
 import { createClient } from "../../src/core/client.js";
 import { parseSchema } from "../../src/schema/index.js";
 
-/** 初始模型。 */
+/** Initial schema. */
 const V1 = `
 model User {
   id: int @id @auto
@@ -25,7 +25,7 @@ model Post {
 }
 `;
 
-/** 新增可空列、带默认值的列和索引。 */
+/** Adds a nullable column, a column with default and an index. */
 const V2 = `
 model User {
   id: int @id @auto
@@ -42,7 +42,7 @@ model Post {
 }
 `;
 
-/** 在 V2 基础上删除 Post.title；表中有数据时属于数据丢失。 */
+/** Removes Post.title from V2; this is data loss when the table has rows. */
 const V3 = V2.replace("  title: string(200)\n", "");
 
 async function expectMigrationError(promise: Promise<unknown>, code: string) {
@@ -59,7 +59,7 @@ async function expectMigrationError(promise: Promise<unknown>, code: string) {
   return error as MigrationError;
 }
 
-/** 迁移文件名是秒级时间戳，连续生成迁移前需要等待一秒。 */
+/** Migration filenames are second-level timestamps; wait one second before generating successive migrations. */
 const nextSecond = () => {
   return Bun.sleep(1100);
 };
@@ -99,7 +99,7 @@ for (const target of targets) {
       await box.dispose();
     });
 
-    // migrate 生成首个迁移、执行它并写入锁文件
+    // migrate creates the first migration, applies it and writes the lock file
     test("migrate creates the first migration, applies it and writes the lock file", async () => {
       const result = await migrate({ ...options, name: "init" });
       expect(result.migration).toMatch(/^\d{14}_init$/);
@@ -118,7 +118,7 @@ for (const target of targets) {
       expect(st.pending).toEqual([]);
     });
 
-    // 模型未变化时 migrate 不生成新文件
+    // migrate does not create a new file when the schema unchanged
     test('migrate reports "already in sync" when the schema did not change', async () => {
       await migrate(options);
       const again = await migrate(options);
@@ -126,7 +126,7 @@ for (const target of targets) {
       expect(migrationFiles()).toHaveLength(1);
     });
 
-    // 模型变化生成增量迁移，执行后数据库与模型一致
+    // Schema changes produce an incremental migration; after applying, database matches schema
     test("schema changes produce an incremental migration", async () => {
       await migrate({ ...options, name: "init" });
       await nextSecond();
@@ -140,7 +140,7 @@ for (const target of targets) {
       expect(check.sql.trim()).toBe("-- This is an empty migration.");
     });
 
-    // createOnly 只生成不执行，deploy 执行待处理迁移
+    // createOnly writes the file without applying; deploy applies pending migrations
     test("createOnly writes the file without applying it, and deploy applies pending migrations", async () => {
       const created = await migrate({ ...options, createOnly: true });
       expect(created.applied).toEqual([]);
@@ -153,7 +153,7 @@ for (const target of targets) {
       expect((await deploy(options)).applied).toEqual([]);
     });
 
-    // diff --from empty 输出完整建表 SQL，不访问数据库
+    // diff --from empty outputs full DDL without touching the database
     test("diff from empty renders the full DDL without touching the database", async () => {
       const result = await diff({ ...options, from: "empty" });
       expect(result.sql).toMatch(/CREATE TABLE/);
@@ -161,7 +161,7 @@ for (const target of targets) {
       expect(result.sql).toMatch(/Post/);
     });
 
-    // diff 能发现忘记生成的迁移
+    // diff detects forgotten migrations
     test("diff from migrations detects a forgotten migration", async () => {
       await migrate(options);
       writeSchema(V2);
@@ -170,7 +170,7 @@ for (const target of targets) {
       expect(result.summary.length).toBeGreaterThan(0);
     });
 
-    // 没有迁移历史的非空数据库，deploy 拒绝执行
+    // deploy refuses a non-empty database without migration history
     test("deploy refuses a non-empty database without history", async () => {
       await push(options);
       const sql = (await diff({ ...options, from: "empty" })).sql;
@@ -178,7 +178,7 @@ for (const target of targets) {
       await expectMigrationError(deploy(options), "DATABASE_NOT_EMPTY");
     });
 
-    // migrate 检测到漂移，重置前需要确认
+    // migrate detects drift and needs confirmation before resetting
     test("migrate detects drift and needs confirmation before resetting", async () => {
       await push(options);
       const error = await expectMigrationError(migrate(options), "NON_INTERACTIVE");
@@ -207,7 +207,7 @@ for (const target of targets) {
       expect((await status(options)).exitCode).toBe(0);
     });
 
-    // 失败的迁移阻塞 deploy，直到用 resolve 处理
+    // A failed migration blocks deploy until resolved with resolve
     test("a failed migration blocks deploy until resolved", async () => {
       await migrate({ ...options, name: "init" });
       await nextSecond();
@@ -228,7 +228,7 @@ for (const target of targets) {
       expect((await status(options)).exitCode).toBe(0);
     });
 
-    // resolve 校验参数和迁移名
+    // resolve validates its arguments and migration names
     test("resolve validates its arguments and migration names", async () => {
       await migrate(options);
       await expectMigrationError(resolve(options), "VALIDATION");
@@ -238,7 +238,7 @@ for (const target of targets) {
       await expectMigrationError(resolve({ ...options, applied: name.replace(".sql", "") }), "MIGRATION_ALREADY_APPLIED");
     });
 
-    // 用 resolve --applied 为已有数据库建立基线
+    // Baseline an existing database with resolve --applied
     test("baselining an existing database with resolve --applied", async () => {
       await push(options);
       const baseline = await diff({ ...options, from: "empty" });
@@ -256,21 +256,21 @@ for (const target of targets) {
       }
     });
 
-    // 拒绝不符合命名规则的迁移文件
+    // Rejects migration files with invalid names
     test("invalid migration file names are rejected", async () => {
       await migrate(options);
       writeFileSync(join(dir, "migrations", "oops.sql"), "SELECT 1;");
       await expectMigrationError(status(options), "INVALID_MIGRATION_FILE");
     });
 
-    // push 直接同步结构，会丢数据时需要 force
+    // push syncs the schema directly and refuses data loss without force
     test("push syncs the schema directly and refuses data loss without force", async () => {
       expect((await push(options)).changed).toBeTrue();
       expect((await push(options)).changed).toBeFalse();
       writeSchema(V2);
       expect((await push(options)).changed).toBeTrue();
 
-      // 先插入数据，使删除有值的列被判定为数据丢失。
+      // Insert data first so removing a populated column counts as data loss.
       const { parseSchema } = await import("../../src/schema/index.js");
       const db = createClient(parseSchema(V2), { adapter: box.adapter(false) });
       const user = await db.user.create({ data: { email: "keep@x.com" } });
@@ -282,34 +282,34 @@ for (const target of targets) {
       expect((await push({ ...options, force: true })).changed).toBeTrue();
     });
 
-    // 注释写入数据库并参与迁移：MySQL/PostgreSQL 支持，SQLite 忽略
+    // Comments are written to the database and participate in migrations: supported by MySQL/PostgreSQL, ignored by SQLite
     test("comments round-trip through migrate", async () => {
       const supports = target !== "sqlite";
-      const C1 = `// 笔记表
+      const C1 = `// Note table
 model Note {
-  id: int @id @auto // 主键
-  title: string // 标题
+  id: int @id @auto // Primary key
+  title: string // Title
 }
 `;
       writeSchema(C1);
       await migrate({ ...options, name: "init" });
       expect((await diff({ ...options, from: "database", to: "schema" })).diff.empty).toBeTrue();
 
-      // 修改注释：支持的数据库生成变更，SQLite 视为无变化
+      // Modifying comments: supported databases produce a change, SQLite sees no change
       await nextSecond();
-      const C2 = C1.replace("// 标题", "// 新标题").replace("// 笔记表", "// 新笔记表");
+      const C2 = C1.replace("// Title", "// New title").replace("// Note table", "// New note table");
       writeSchema(C2);
       const result = await migrate({ ...options, name: "comments" });
       if (supports) {
         const sql = readFileSync(join(dir, "migrations", result.migration + ".sql"), "utf8");
-        expect(sql).toContain("新标题");
-        expect(sql).toContain("新笔记表");
+        expect(sql).toContain("New title");
+        expect(sql).toContain("New note table");
       } else {
         expect(result.migration).toBeUndefined();
       }
       expect((await diff({ ...options, from: "database", to: "schema" })).diff.empty).toBeTrue();
 
-      // 删除注释后依然一致
+      // Still consistent after removing comments
       await nextSecond();
       const C3 = C2.replaceAll(/\/\/[^\n]*/g, "");
       writeSchema(C3);
@@ -317,7 +317,7 @@ model Note {
       expect((await diff({ ...options, from: "database", to: "schema" })).diff.empty).toBeTrue();
     });
 
-    /** 以“其他系统”的身份直接执行 SQL，返回查询结果。 */
+    /** Execute SQL directly as an "other system" and return query results. */
     const foreign = async (sql: string) => {
       const p = await providerFor(box.url);
       const conn = await p.connect(p.parseDatasource(box.url, dir));
@@ -346,14 +346,14 @@ model Note {
       await foreign("INSERT INTO legacy_options (id, val) VALUES (1, 'kept')");
     };
 
-    // 不声明 ignore 时，其他系统的表会被视为漂移
+    // Without ignore, tables from other systems count as drift
     test("tables from other systems count as drift without ignore", async () => {
       await migrate(options);
       await createForeign();
       await expectMigrationError(migrate(options), "NON_INTERACTIVE");
     });
 
-    // ignore 的表不参与漂移检测、diff 和 push，也不会被删除
+    // Ignored tables are invisible to drift detection, diff and push, and are not deleted
     test("ignored tables are invisible to migrate, diff and push", async () => {
       writeSchema(IGNORED + V1);
       await migrate(options);
@@ -370,7 +370,7 @@ model Note {
       expect(await foreignTables()).toEqual(["legacy_options"]);
     });
 
-    // migrate --reset 与 push --reset 只清空本系统的表
+    // migrate --reset and push --reset only clear tables of this system
     test("resets keep ignored tables and their data", async () => {
       writeSchema(IGNORED + V1);
       await migrate(options);
@@ -389,7 +389,7 @@ model Note {
       expect((await diff({ ...options, from: "database", to: "schema" })).diff.empty).toBeTrue();
     });
 
-    // 数据库里只有被忽略的表时，deploy 视其为空库；不声明 ignore 时仍要求先做基线
+    // deploy treats a database holding only ignored tables as empty; without ignore, baselining is still required first
     test("deploy treats a database holding only ignored tables as empty", async () => {
       writeSchema(IGNORED + V1);
       await migrate({ ...options, createOnly: true });
@@ -411,7 +411,7 @@ model Note {
       }
     });
 
-    // 两个带不同前缀的应用共用一个库：各自的表和迁移历史互不干扰
+    // Two apps with different prefixes share one database: their tables and migration histories do not interfere
     test("two prefixed schemas share one database", async () => {
       const app = (prefix: string, other: string) => {
         return `prefix "${prefix}"\nignore ["${other}*"]\nmodel User {\n  id: int @id @auto\n  email: string(191) @unique\n  tags: Tag[]\n}\nmodel Tag {\n  id: int @id @auto\n  name: string(50)\n  users: User[] @via(tags)\n}\n`;
@@ -464,7 +464,7 @@ model Note {
       }
     });
 
-    // 锁文件固定数据库类型，切换时报 PROVIDER_MISMATCH
+    // The lock file pins the database type; switching raises PROVIDER_MISMATCH
     test("the lock file pins the provider", async () => {
       await migrate(options);
       const lock = join(dir, "migrations", "migration_lock.toml");
@@ -476,12 +476,12 @@ model Note {
 }
 
 describe("migration options", () => {
-  // 影子库地址不能与主库相同
+  // The shadow database URL must differ from the main database URL
   test("the shadow url must differ from the database url", async () => {
     await expectMigrationError(status({ url: "file:./x.db", shadowDatabaseUrl: "file:./x.db" }), "INVALID_URL");
   });
 
-  // 找不到模型文件时报错
+  // Reports an error when the schema file is missing
   test("a missing schema file is reported", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tsorm-mig-"));
     try {

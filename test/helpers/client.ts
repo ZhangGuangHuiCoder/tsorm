@@ -6,15 +6,15 @@ import { OrmError } from "../../src/index.js";
 import type { ClientEvent } from "../../src/index.js";
 import { sandbox, targets, type Sandbox, type Target } from "./databases.js";
 
-/** 测试客户端类型：虚拟字段与全局 omit 均不启用。 */
+/** Test client type: virtual fields and global omit are both disabled. */
 export type Db = ReturnType<typeof createFixtureClient>;
 
-/** 测试专用：直接注入已建表的适配器；公开入口只接受 connection URL。 */
+/** Test-only: inject an adapter that already has tables; the public entry only accepts a connection URL. */
 export function createClient(options: ClientOptions): Db {
   return createORMClient<Models>(schema, options);
 }
 
-/** 先子表后父表清空所有数据，让每个用例都从空表开始。全表写入统一走 `$clear`。 */
+/** Clear all tables, child tables before parent tables, so every test case starts from an empty state. All bulk writes go through `$clear`. */
 export async function resetData(db: Db): Promise<void> {
   await db.$clear("note", { force: true });
   await db.$clear("attachment", { force: true });
@@ -41,15 +41,15 @@ export async function resetData(db: Db): Promise<void> {
 export interface Context {
   target: Target;
   db: Db;
-  /** 当前用例开始以来客户端记录的所有事件。 */
+  /** All client events recorded since the current test case started. */
   events: ClientEvent[];
-  /** 当前用例开始以来所有 `query` 事件的 SQL 文本。 */
+  /** SQL text of every `query` event since the current test case started. */
   queries(): string[];
 }
 
 /**
- * 对每个可用数据库各运行一遍 `body`。每个数据库在整个文件内共用一个沙箱和一个客户端，
- * 每个用例开始前清空所有表。
+ * Run `body` once for each available database. All databases share a single sandbox and client
+ * within the file, and all tables are cleared before each test case.
  */
 export function eachDatabase(title: string, body: (ctx: Context) => void): void {
   for (const target of targets) {
@@ -69,7 +69,7 @@ export function eachDatabase(title: string, body: (ctx: Context) => void): void 
             ctx.events.push(event);
           },
         });
-        // 客户端连接是懒的：先执行一次空事务，让适配器完成建表。
+        // Client connections are lazy: run an empty transaction once so the adapter finishes creating tables.
         await ctx.db.$transaction(async () => {});
       });
       afterAll(async () => {
@@ -85,7 +85,7 @@ export function eachDatabase(title: string, body: (ctx: Context) => void): void 
   }
 }
 
-/** 断言 `promise` 以带有指定 `code` 的 `OrmError` 拒绝，并返回该错误。 */
+/** Assert that `promise` rejects with an `OrmError` carrying the specified `code`, and return that error. */
 export async function expectOrmError(promise: Promise<unknown>, code: string): Promise<OrmError> {
   try {
     await promise;
@@ -97,7 +97,7 @@ export async function expectOrmError(promise: Promise<unknown>, code: string): P
   throw new Error(`Expected OrmError ${code}, but the promise resolved`);
 }
 
-/** 创建一个邮箱唯一的用户。 */
+/** Create a user with a unique email. */
 export function makeUser(db: Db, data: { email?: string; name?: string | null; age?: number | null } = {}) {
   return db.user.create({
     data: {

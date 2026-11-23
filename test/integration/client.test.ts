@@ -1,11 +1,11 @@
-// 客户端：能力、事件日志、批量关系加载、时区、虚拟字段、全局 omit 和生命周期。
+// Client: capabilities, event logging, batched relation loading, timezones, virtual fields, global omit and lifecycle.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { OrmError, type ClientEvent } from "../../src/index.js";
 import { sandbox, targets, type Sandbox } from "../helpers/databases.js";
 import { createClient, eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
 
 eachDatabase("client basics", (ctx) => {
-  // $capabilities 描述当前适配器能力
+  // $capabilities describes the current adapter's capabilities
   test("$capabilities describes the adapter", () => {
     const caps = ctx.db.$capabilities;
     expect(caps.isolationLevels).toContain("serializable");
@@ -13,7 +13,7 @@ eachDatabase("client basics", (ctx) => {
     expect(caps.returning).toBe(!(ctx.target === "mysql" || ctx.target === "mariadb"));
   });
 
-  // logger 收到 query 和 transaction 事件
+  // Logger receives query and transaction events
   test("logger receives query and transaction events", async () => {
     await makeUser(ctx.db);
     await ctx.db.user.findMany({ where: { name: "nobody" } });
@@ -38,7 +38,7 @@ eachDatabase("client basics", (ctx) => {
     ).toBeTrue();
   });
 
-  // 失败的查询事件带有映射后的错误
+  // Failed query events carry the mapped error
   test("logger receives failed queries with the mapped error", async () => {
     await makeUser(ctx.db, { email: "dup@x.com" });
     ctx.events.length = 0;
@@ -55,7 +55,7 @@ eachDatabase("client basics", (ctx) => {
     ).toBeTrue();
   });
 
-  // datetime 写入只接受 Date，读写两端都是 Date
+  // datetime writes only accept Date; both read and write sides use Date
   test("datetime writes require Date objects", async () => {
     const user = await makeUser(ctx.db);
     const post = await ctx.db.post.create({
@@ -90,7 +90,7 @@ for (const target of targets) {
     beforeAll(async () => {
       box = await sandbox(target);
       const db = await open();
-      // 客户端连接是懒的：先执行一次空事务，让适配器完成建表。
+      // The client connection is lazy; run an empty transaction first so the adapter finishes creating tables.
       await db.$transaction(async () => {});
     });
     afterAll(async () => {
@@ -100,7 +100,7 @@ for (const target of targets) {
       await box.dispose();
     });
 
-    // 虚拟字段由声明的依赖计算
+    // Virtual fields are computed from declared dependencies
     test("virtual fields are computed from declared dependencies", async () => {
       const base = createClient({ adapter: box.adapter(false) });
       const db = base.$extend({
@@ -135,9 +135,9 @@ for (const target of targets) {
       await db.$clear("user", { force: true });
     });
 
-    // 虚拟字段拒绝未知依赖和异步 compute
+    // Virtual fields reject unknown dependencies and async compute
     test("virtual fields reject unknown dependencies and async compute", async () => {
-      // $extend 的校验是同步抛错，与 createClient 的异步拒绝不同。
+      // $extend validation throws synchronously, unlike createClient's async rejection.
       const base = createClient({ adapter: box.adapter(false) });
       clients.push(base);
       expect(() => {
@@ -167,13 +167,13 @@ for (const target of targets) {
         },
       });
       clients.push(db);
-      // create 返回完整记录，因此虚拟字段会立即计算，并在这里被拒绝。
+      // create returns the full record, so virtual fields are computed immediately and rejected here.
       await expectOrmError(db.user.create({ data: { email: "async@x.com" } }), "VALIDATION");
-      // 投影失败时，插入也一并回滚。
+      // If projection fails, the insert also rolls back.
       expect(await db.user.count()).toBe(0);
     });
 
-    // $extend 扩展客户端：叠加虚拟字段与 omit，原客户端不变，事务与连接共享
+    // $extend extends the client: layered virtuals and omit, original unchanged, transactions and connection shared
     test("$extend extends a client with layered virtuals and omit", async () => {
       const base = createClient({ adapter: box.adapter(false) });
       clients.push(base);
@@ -198,7 +198,7 @@ for (const target of targets) {
       const plain = await base.user.findMany();
       expect(plain[0]).not.toHaveProperty("label");
       expect(plain[0].age).toBeNull();
-      // 在扩展之上继续扩展，虚拟字段叠加（两层都可用）
+      // Extending on top of an extension layers virtual fields (both layers are usable)
       const twice = extended.$extend({
         virtuals: {
           user: {
@@ -214,7 +214,7 @@ for (const target of targets) {
       const layered = (await twice.user.findMany({ select: { label: true, domain: true } }))[0];
       expect(layered.label).toBe("ext@x.com");
       expect(layered.domain).toBe("x.com");
-      // 扩展后的客户端共享事务上下文：事务内的写入随回滚消失
+      // Extended clients share transaction context: writes inside a transaction disappear on rollback
       await expect(
         base.$transaction(async () => {
           await extended.user.create({ data: { email: "in-tx@x.com" } });
@@ -224,7 +224,7 @@ for (const target of targets) {
       expect(await extended.user.findMany({ where: { email: "in-tx@x.com" } })).toEqual([]);
     });
 
-    // 连续 $extend 的 omit 叠加而不是替换：后一次扩展保留前一次的字段
+    // Successive $extend omit layers rather than replaces: later extensions keep fields from earlier ones
     test("$extend layers omit entries across extensions", async () => {
       const base = createClient({ adapter: box.adapter(false) });
       clients.push(base);
@@ -237,13 +237,13 @@ for (const target of targets) {
       expect(row).not.toHaveProperty("email");
       expect(row).not.toHaveProperty("age");
       expect(row.name).toBe("L");
-      // 同一字段再次出现时以最后一次为准
+      // When the same field appears again, the last occurrence wins
       const third = second.$extend({ omit: { user: { email: false } } });
       clients.push(third);
       expect((await third.user.findFirstOrThrow()).email).toBe("layer@x.com");
     });
 
-    // $extend 的客户端共享连接生命周期：任一 $close 都会关闭全部
+    // $extend clients share connection lifecycle: any $close closes all
     test("$extend clients share the connection lifecycle", async () => {
       const base = createClient({ adapter: box.adapter(false) });
       const extended = base.$extend({});
@@ -253,7 +253,7 @@ for (const target of targets) {
       await expect(extended.user.findMany()).rejects.toThrow();
     });
 
-    // 全局 omit 默认隐藏字段，查询可显式取回
+    // Global omit hides fields by default; queries can fetch them back explicitly
     test("global omit hides fields unless a query asks for them", async () => {
       const db = createClient({ adapter: box.adapter(false) }).$extend({
         omit: { user: { email: true } },
@@ -276,7 +276,7 @@ for (const target of targets) {
       await db.$clear("user", { force: true });
     });
 
-    // logger 抛错不影响查询
+    // A throwing logger never breaks queries
     test("a throwing logger never breaks queries", async () => {
       const db = createClient({
         adapter: box.adapter(false),
@@ -288,7 +288,7 @@ for (const target of targets) {
       expect(await db.user.count()).toBe(0);
     });
 
-    // 客户端生命周期事件：首次操作时 connect，$close 时 close
+    // Client lifecycle events: connect on first use, close on $close
     test("client lifecycle events", async () => {
       const events: ClientEvent[] = [];
       const db = createClient({
@@ -310,7 +310,7 @@ for (const target of targets) {
       ).toEqual(["connect", "close"]);
     });
 
-    // 创建客户端不连接；未使用时关闭也不会建立连接
+    // Creating a client does not connect; closing without use also does not connect
     test("creating a client defers the connection until first use", async () => {
       const events: ClientEvent[] = [];
       const base = box.adapter(false);
@@ -333,7 +333,7 @@ for (const target of targets) {
       expect(events).toEqual([]);
     });
 
-    // 并发的首次操作共用同一次连接
+    // Concurrent first operations share one connection
     test("concurrent first operations share one connection", async () => {
       const base = box.adapter(false);
       let connects = 0;
@@ -351,14 +351,14 @@ for (const target of targets) {
       await db.$close();
     });
 
-    // $close 之后的调用抛出 CLIENT_CLOSED
+    // Calls after $close raise CLIENT_CLOSED
     test("calls after $close raise CLIENT_CLOSED", async () => {
       const db = createClient({ adapter: box.adapter(false) });
       await db.$close();
       await expectOrmError(db.user.count(), "CLIENT_CLOSED");
     });
 
-    // $close 会等待进行中的操作完成
+    // $close waits for in-flight operations to complete
     test("$close waits for in-flight operations", async () => {
       const db = createClient({ adapter: box.adapter(false) });
       const pending = db.user.count();
@@ -366,7 +366,7 @@ for (const target of targets) {
       expect(await pending).toBe(0);
     });
 
-    // maxAffected 阻止命中行数超过上限的批量写，$clear 不受限制
+    // maxAffected blocks bulk writes above the row limit; $clear is unrestricted
     test("maxAffected blocks writes above the row limit", async () => {
       expect(() => {
         return createClient({ adapter: box.adapter(false), maxAffected: 0 });
@@ -378,9 +378,9 @@ for (const target of targets) {
       expect(error.message).toBe("updateMany on User matched 2 rows, above maxAffected 1");
       await expectOrmError(db.user.updateManyAndReturn({ where, data: { age: 2 } }), "MASS_WRITE_BLOCKED");
       await expectOrmError(db.user.deleteMany({ where }), "MASS_WRITE_BLOCKED");
-      // 命中行数在限额内时照常执行
+      // Executes normally when matched rows are within the limit
       expect(await db.user.updateMany({ where: { email: "limit-1@x.com" }, data: { age: 3 } })).toEqual({ count: 1 });
-      // $clear 本身就是显式清空，不受 maxAffected 约束
+      // $clear is an explicit clear by itself, not bound by maxAffected
       expect((await db.$clear("user", { force: true })).count).toBeGreaterThanOrEqual(2);
       expect(await db.user.count()).toBe(0);
     });

@@ -1,4 +1,4 @@
-// 查询形态：投影、关系加载、计数、排序、分页、游标、去重和自关联。
+// Query shapes: projections, relation loading, counting, ordering, pagination, cursors, distinct and self-relations.
 import { beforeEach, expect, test } from "bun:test";
 import { eachDatabase, expectOrmError } from "../helpers/client.js";
 
@@ -6,7 +6,7 @@ eachDatabase("queries", (ctx) => {
   let alice: { id: number };
   let bob: { id: number };
 
-  // 每个用例前准备三个用户：Alice 有资料和三篇文章，Bob 有一篇文章，Carol 没有文章。
+  // Prepares three users before each test: Alice has a profile and three posts, Bob has one post, Carol has none.
   beforeEach(async () => {
     alice = await ctx.db.user.create({
       data: {
@@ -34,13 +34,13 @@ eachDatabase("queries", (ctx) => {
     await ctx.db.user.create({ data: { email: "carol@x.com", name: "Carol" } });
   });
 
-  // select 只返回选中的字段
+  // select returns only chosen fields
   test("select returns only the chosen fields", async () => {
     const rows = await ctx.db.user.findMany({ select: { email: true }, orderBy: { id: "asc" } });
     expect(rows).toEqual([{ email: "alice@x.com" }, { email: "bob@x.com" }, { email: "carol@x.com" }]);
   });
 
-  // select 嵌套关系，并带过滤、排序和分页
+  // select with nested relations, filters and pagination
   test("select with nested relations, filters and pagination", async () => {
     const row = await ctx.db.user.findUniqueOrThrow({
       where: { id: alice.id },
@@ -62,7 +62,7 @@ eachDatabase("queries", (ctx) => {
     });
   });
 
-  // include 在完整记录上附加关系
+  // include attaches relations to the full record
   test("include attaches relations to the full record", async () => {
     const post = await ctx.db.post.findFirstOrThrow({
       where: { title: "A1" },
@@ -78,7 +78,7 @@ eachDatabase("queries", (ctx) => {
     expect(post.title).toBe("A1");
   });
 
-  // 可选对一关系不存在时 include 返回 null
+  // include returns null when an optional to-one relation is missing
   test("include on a missing optional to-one relation returns null", async () => {
     const user = await ctx.db.user.findUniqueOrThrow({
       where: { id: bob.id },
@@ -87,7 +87,7 @@ eachDatabase("queries", (ctx) => {
     expect(user.profile).toBeNull();
   });
 
-  // omit 去掉字段，但不影响关系加载
+  // omit removes fields but keeps relation loading working
   test("omit removes fields but keeps relation loading working", async () => {
     const post = await ctx.db.post.findFirstOrThrow({
       where: { title: "A1" },
@@ -99,13 +99,13 @@ eachDatabase("queries", (ctx) => {
     expect(post.author).toEqual({ email: "alice@x.com" });
   });
 
-  // select 不能与 include 或 omit 同时使用
+  // select cannot combine with include or omit
   test("select cannot be combined with include or omit", async () => {
     await expectOrmError(ctx.db.user.findMany({ select: { id: true }, include: { posts: true } } as any), "VALIDATION");
     await expectOrmError(ctx.db.user.findMany({ select: { id: true }, omit: { name: true } } as any), "VALIDATION");
   });
 
-  // 对多关系的分页按每个父记录独立计算
+  // To-many include paginates per parent
   test("to-many include paginates per parent", async () => {
     const users = await ctx.db.user.findMany({
       orderBy: { id: "asc" },
@@ -120,7 +120,7 @@ eachDatabase("queries", (ctx) => {
     ).toEqual([["A2", "A3"], ["B1"], []]);
   });
 
-  // 关系计数 _count
+  // Relation count: _count
   test("_count of relations", async () => {
     const rows = await ctx.db.user.findMany({
       orderBy: { id: "asc" },
@@ -153,7 +153,7 @@ eachDatabase("queries", (ctx) => {
     });
   });
 
-  // 多字段排序，并自动追加主键保证稳定
+  // Multi-field ordering, automatically appending the primary key for stability
   test("orderBy multiple fields with a stable primary key tiebreaker", async () => {
     await ctx.db.post.create({ data: { title: "A4", views: 5, authorId: alice.id } });
     const rows = await ctx.db.post.findMany({ orderBy: [{ views: "asc" }, { title: "desc" }] });
@@ -164,7 +164,7 @@ eachDatabase("queries", (ctx) => {
     ).toEqual(["A4", "A1", "B1", "A3", "A2"]);
   });
 
-  // NULL 升序在前、降序在后，也可用 nulls 显式指定
+  // NULL sorts first ascending, last descending; can also place explicitly with nulls
   test("NULL sorts first ascending, last descending, and can be placed explicitly", async () => {
     const asc = await ctx.db.user.findMany({ orderBy: { name: "asc" } });
     expect(
@@ -196,7 +196,7 @@ eachDatabase("queries", (ctx) => {
     ).toEqual([null, "Carol", "Alice"]);
   });
 
-  // 按对一关系字段和对多关系计数排序
+  // Order by a to-one relation field and a to-many relation count
   test("orderBy a to-one relation field and a to-many relation count", async () => {
     const posts = await ctx.db.post.findMany({
       orderBy: [{ author: { email: "desc" } }, { title: "asc" }],
@@ -214,7 +214,7 @@ eachDatabase("queries", (ctx) => {
     ).toEqual(["alice@x.com", "bob@x.com", "carol@x.com"]);
   });
 
-  // skip 与 take 分页及参数校验
+  // skip and take pagination and validation
   test("skip and take", async () => {
     const page = await ctx.db.post.findMany({ orderBy: { title: "asc" }, skip: 1, take: 2 });
     expect(
@@ -227,7 +227,7 @@ eachDatabase("queries", (ctx) => {
     await expectOrmError(ctx.db.post.findMany({ take: 1.5 }), "VALIDATION");
   });
 
-  // 负数 take 取最后 N 条，结果仍按 orderBy 顺序
+  // Negative take returns the last N rows, still in orderBy order
   test("negative take returns the last N rows in orderBy order", async () => {
     const last = await ctx.db.post.findMany({ orderBy: { title: "asc" }, take: -2 });
     expect(
@@ -237,7 +237,7 @@ eachDatabase("queries", (ctx) => {
     ).toEqual(["A3", "B1"]);
   });
 
-  // 游标分页：向后翻页与向前翻页
+  // Cursor pagination: scrolling forward and backward
   test("cursor pagination forwards and backwards", async () => {
     const all = await ctx.db.post.findMany({ orderBy: { id: "asc" } });
     const cursor = { id: all[1].id };
@@ -267,7 +267,7 @@ eachDatabase("queries", (ctx) => {
     expect(await ctx.db.post.findMany({ cursor: { id: 999999 }, take: 2 })).toEqual([]);
   });
 
-  // 在非唯一排序键上做游标分页
+  // Cursor pagination over a non-unique sort key
   test("cursor pagination over a non-unique sort key", async () => {
     const pages: string[][] = [];
     let cursor: { id: number } | undefined;
@@ -293,7 +293,7 @@ eachDatabase("queries", (ctx) => {
     ]);
   });
 
-  // distinct 按 orderBy 保留每组第一条
+  // distinct keeps the first row per group by orderBy
   test("distinct keeps the first row per group by orderBy", async () => {
     const rows = await ctx.db.post.findMany({ distinct: ["authorId"], orderBy: { views: "desc" } });
     expect(
@@ -311,7 +311,7 @@ eachDatabase("queries", (ctx) => {
     ).toEqual(["A1", "A2"]);
   });
 
-  // findManyAndCount 同时返回分页数据和总数
+  // findManyAndCount returns both page data and total
   test("findManyAndCount returns the page and the total", async () => {
     const { data, total } = await ctx.db.post.findManyAndCount({
       where: { authorId: alice.id },
@@ -324,12 +324,12 @@ eachDatabase("queries", (ctx) => {
     expect(total).toBe(3);
   });
 
-  // 对一关系不接受分页参数
+  // To-one relations reject pagination options
   test("to-one relations reject pagination options", async () => {
     await expectOrmError(ctx.db.post.findMany({ include: { author: { take: 1 } } as any }), "VALIDATION");
   });
 
-  // 自关联：多对多关注关系与父子树
+  // Self-relations: many-to-many followers and parent/children trees
   test("self relations: many-to-many followers and parent/children trees", async () => {
     const carol = await ctx.db.user.findUniqueOrThrow({ where: { email: "carol@x.com" } });
     await ctx.db.user.update({
@@ -361,7 +361,7 @@ eachDatabase("queries", (ctx) => {
     ]);
   });
 
-  // decimal 与 bigint 字段的过滤和排序
+  // Filtering and sorting on decimal and bigint fields
   test("decimal and bigint fields filter and sort", async () => {
     await ctx.db.product.createMany({
       data: [

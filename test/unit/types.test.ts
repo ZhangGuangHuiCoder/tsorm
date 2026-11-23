@@ -1,5 +1,5 @@
-// 类型的可读性：编辑器悬停和编译错误应显示简短、具名、按模型字段顺序排列的类型，
-// 而不是内部拼装用的辅助类型；并用虚拟 Program 复核 key-only 更新类型的拒绝边界。
+// Type readability: editor hover and compiler errors should show short, named, model-field-ordered types,
+// not internal assembly helper types; and use a virtual Program to verify key-only update type rejection boundaries.
 import { describe, expect, test } from "bun:test";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,7 @@ import { generateClient, parseSchema } from "../../src/schema/index.js";
 
 const ts = createRequire(import.meta.url)("typescript") as typeof TS;
 const casesFile = fileURLToPath(new URL("../types/display-cases.ts", import.meta.url));
-/** 只存在于内存中的错误样例文件，放在 test/types 下以便使用相同的相对导入路径。 */
+/** An error sample file that only exists in memory, placed under test/types so it can use the same relative import path. */
 const errorsFile = fileURLToPath(new URL("../types/__error-cases__.ts", import.meta.url));
 
 const options: TS.CompilerOptions = {
@@ -21,7 +21,7 @@ const options: TS.CompilerOptions = {
   skipLibCheck: true,
 };
 
-/** 能编译额外内存文件的 Program，供错误信息样例使用。 */
+/** A Program that can compile extra in-memory files, used for error message samples. */
 function program(extra: Record<string, string> = {}): TS.Program {
   const host = ts.createCompilerHost(options);
   const getSourceFile = host.getSourceFile.bind(host);
@@ -35,7 +35,7 @@ function program(extra: Record<string, string> = {}): TS.Program {
   return ts.createProgram([casesFile, ...Object.keys(extra)], options, host);
 }
 
-/** 取出样例文件中每个函数内变量的显示文本，与编辑器悬停看到的一致。键为 `函数名.变量名`。 */
+/** Extract the display text for each variable inside each function in the sample file, matching what editor hover shows. Keys are `functionName.variableName`. */
 function displayedTypes(): Map<string, string> {
   const p = program();
   const checker = p.getTypeChecker();
@@ -46,7 +46,7 @@ function displayedTypes(): Map<string, string> {
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text !== "db") {
       const type = checker.getTypeAtLocation(node.name);
-      // InTypeAlias 展开最外层别名一层，与悬停在类型名上看到的定义一致。
+      // InTypeAlias expands the outermost alias one level, matching the definition shown when hovering on the type name.
       const flags = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.InTypeAlias;
       types.set(`${scope}.${node.name.text}`, checker.typeToString(type, undefined, flags));
     }
@@ -58,7 +58,7 @@ function displayedTypes(): Map<string, string> {
   return types;
 }
 
-/** 编译一段代码，返回每条错误（含嵌套的详细说明）拼接后的文本。 */
+/** Compile a snippet of code, return the concatenated text of each error (including nested details). */
 function errorsOf(code: string): string[] {
   const source = `import { createClient } from '../fixtures/client.ts';\nconst db = createClient({ connection: 'file::memory:' });\n${code}\nexport {};\n`;
   const p = program({ [errorsFile]: source });
@@ -67,7 +67,7 @@ function errorsOf(code: string): string[] {
   });
 }
 
-// 拼装结果类型时用到的内部辅助类型，不应出现在结果的悬停文本里。
+// Internal helper types used when assembling result types; should not appear in the hover text of results.
 const NOISE = [/Omit</, /Values</, /Projection</, /Omitted</, /Selected</, /GroupByResult</, /AggregateResult</, /WithOmit</, /WithVirtuals</, /& \{\}/, /\breadonly\b/];
 
 describe("type display", () => {
@@ -80,7 +80,7 @@ describe("type display", () => {
     return text;
   };
 
-  // 每个结果类型都显示为扁平对象，不含内部辅助类型
+  // Each result type is displayed as a flat object, without internal helper types
   test.each(
     [...types.keys()].filter((k) => {
       return k.startsWith("results.");
@@ -91,27 +91,27 @@ describe("type display", () => {
     }
   });
 
-  // 字段按模型声明顺序排列，关系字段排在标量字段之后
+  // Fields are ordered by model declaration order, relation fields come after scalar fields
   test("fields keep schema order", () => {
     expect(get("results.plain")).toBe('{ id: number; email: string; name: string | null; role: "admin" | "member"; age: number | null; createdAt: Date; updatedAt: Date; }');
     expect(get("results.omitted")).toStartWith("{ id: number; title: string; published: boolean; views: number;");
   });
 
-  // 嵌套 include 的关系同样被展开，字段类型保持正确
+  // Nested include relations are also expanded, field types remain correct
   test("nested relations are expanded with their field types", () => {
     const created = get("results.created");
     expect(created).toContain("profile: { id: number; bio: string; userId: number; } | null");
     expect(created).toContain("tags: { id: number; name: string; }[]");
   });
 
-  // select 与聚合的结果只包含选中的字段
+  // select and aggregate results only contain selected fields
   test("select and aggregates show exactly the chosen fields", () => {
     expect(get("results.selected")).toStartWith("{ email: string; posts: { title: string; }[]; _count: {");
     expect(get("results.agg")).toBe("{ _count: number; _sum: { views: number | null; }; _avg: { views: number | null; }; }");
     expect(get("results.groups")).toBe("{ authorId: number; _count: { _all: number; }; _max: { views: number | null; }; }[]");
   });
 
-  // 方法签名显示具名的参数和返回类型
+  // Method signatures show named parameters and return types
   test("method hovers show named argument and result types", () => {
     expect(get("signatures.findMany")).toEndWith('(args?: FindArgs<Models, "User", P, I, O> | undefined) => Promise<Result<Models, "User", P, I, O>[]>');
     expect(get("signatures.create")).toEndWith('(args: CreateArgs<Models, "Post", P, I, O>) => Promise<Result<Models, "Post", P, I, O>>');
@@ -119,8 +119,8 @@ describe("type display", () => {
     expect(get("signatures.updateMany")).toBe('(args: { where: Where<Models, "User">; data: UserScalarUpdate; }) => Promise<{ count: number; }>');
   });
 
-  // 没有虚拟字段和全局 omit 时，客户端类型直接引用 Models；
-  // $extend 的签名有意引用 WithVirtuals/WithOmit，断言前先摘除该成员。
+  // Without virtual fields and global omit, client types directly reference Models;
+  // $extend's signature intentionally references WithVirtuals/WithOmit; strip that member before asserting.
   test("the client refers to Models directly without empty wrappers", () => {
     const client = get("signatures.client");
     expect(client).toContain('user: ModelClient<Models, "User">');
@@ -128,7 +128,7 @@ describe("type display", () => {
     expect(client.replace(/\$extend[\s\S]*\$capabilities/, "$capabilities")).not.toMatch(/WithOmit|WithVirtuals/);
   });
 
-  // where 中的字段使用具名过滤类型，关系过滤同样具名，且没有空的 & {}
+  // where fields use named filter types, relation filters are also named, and there are no empty & {}
   test("Where and OrderBy are built from named filters", () => {
     const where = get("inputs.whereInput");
     expect(where).toStartWith("{ id?: number | ComparableFilter<number> | undefined; email?: string | StringFilter<string> | undefined;");
@@ -139,7 +139,7 @@ describe("type display", () => {
     expect(get("inputs.orderInput")).toStartWith("{ id?: SortOrder | undefined; email?: SortOrder | undefined;");
   });
 
-  // 生成的写入类型由具名的嵌套输入组成
+  // Generated write types consist of named nested inputs
   test("generated write inputs refer to named nested inputs", () => {
     expect(get("inputs.userCreateInput")).toContain("posts?: UserCreatePostsInput | undefined");
     expect(get("inputs.postCreateInput")).toContain("author: PostCreateAuthorInput");
@@ -151,19 +151,19 @@ describe("type display", () => {
 });
 
 describe("compiler error messages", () => {
-  // 缺少必填外键时，错误指向外键字段（最常见的修法）
+  // When a required foreign key is missing, the error points to the foreign key field (the most common fix)
   test("a missing required relation names the foreign key", () => {
     const [message] = errorsOf("await db.post.create({ data: { title: 't' } });");
     expect(message).toMatch(/Property '"?authorId"?' is missing/);
   });
 
-  // 同时传外键和关系字段时，错误说明二者只能选一个
+  // When both foreign key and relation fields are passed, the error says only one of them can be used
   test("passing both the foreign key and the relation names the rule", () => {
     const [message] = errorsOf("await db.post.create({ data: { title: 't', authorId: 1, author: { connect: { id: 1 } } } });");
     expect(message).toContain("Use either authorId or author, not both");
   });
 
-  // select 与 include / omit 混用时，错误说明不能组合
+  // When select is mixed with include / omit, the error says they cannot be combined
   test.each([
     ["include", "await db.user.findMany({ select: { email: true }, include: { posts: true } });"],
     ["omit", "await db.user.findMany({ select: { email: true }, omit: { name: true } });"],
@@ -173,7 +173,7 @@ describe("compiler error messages", () => {
     expect(message).not.toContain("type 'undefined'");
   });
 
-  // 未知字段仍给出拼写建议
+  // Unknown fields still get a spelling suggestion
   test("unknown fields still get a spelling suggestion", () => {
     const [message] = errorsOf("await db.user.create({ data: { email: 'a', nam: 'x' } });");
     expect(message).toContain("Did you mean to write 'name'?");

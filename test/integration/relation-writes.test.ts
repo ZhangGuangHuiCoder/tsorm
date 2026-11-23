@@ -1,4 +1,4 @@
-// 嵌套关系写入：create / connect / set / disconnect 等操作、作用域规则和参照动作。
+// Nested relation writes: create / connect / set / disconnect operations, scope rules and referential actions.
 import { expect, test } from "bun:test";
 import { eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
 
@@ -19,7 +19,7 @@ eachDatabase("relation writes", (ctx) => {
     });
   };
 
-  // 嵌套创建对一和对多关系
+  // Nested create of to-one and to-many relations
   test("nested create of to-one and to-many relations", async () => {
     const user = await ctx.db.user.create({
       data: {
@@ -42,7 +42,7 @@ eachDatabase("relation writes", (ctx) => {
     ]);
   });
 
-  // 在关系拥有方通过 connect 和 create 关联
+  // Associate through the owning side with connect and create
   test("create through the owning side with connect and create", async () => {
     const author = await makeUser(ctx.db, { email: "author@x.com" });
     const post = await ctx.db.post.create({
@@ -57,7 +57,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(post.reviewer?.email).toBe("reviewer@x.com");
   });
 
-  // 必填关系不能同时指定外键和关系字段
+  // A required relation cannot specify both the foreign key and the relation field
   test("a required relation cannot be given both the foreign key and the relation", async () => {
     const author = await makeUser(ctx.db);
     await expectOrmError(
@@ -68,13 +68,13 @@ eachDatabase("relation writes", (ctx) => {
     );
   });
 
-  // connect 不存在的记录时抛出 NOT_FOUND 并整体回滚
+  // connect to a missing record raises NOT_FOUND and rolls back
   test("connect to a missing record raises NOT_FOUND and rolls back", async () => {
     await expectOrmError(ctx.db.user.create({ data: { email: "rb@x.com", posts: { connect: { id: 424242 } } } }), "NOT_FOUND");
     expect(await ctx.db.user.count()).toBe(0);
   });
 
-  // connectOrCreate 复用已有记录，缺失时创建
+  // connectOrCreate reuses existing records and creates missing ones
   test("connectOrCreate reuses existing records and creates missing ones", async () => {
     await ctx.db.tag.create({ data: { name: "existing" } });
     const author = await makeUser(ctx.db);
@@ -94,7 +94,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(await ctx.db.tag.count()).toBe(2);
   });
 
-  // 嵌套 update / updateMany / deleteMany 只影响已关联的记录
+  // Nested update / updateMany / deleteMany only affect linked records
   test("nested update, updateMany and deleteMany only touch linked records", async () => {
     const alice = await ctx.db.user.create({
       data: {
@@ -121,7 +121,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(await postTitles(bob.id)).toEqual(["obsolete-bob"]);
   });
 
-  // 嵌套操作关系之外的记录时抛出 RELATION_NOT_CONNECTED
+  // Nested operations on records outside the relation raise RELATION_NOT_CONNECTED
   test("nested update of a record outside the relation raises RELATION_NOT_CONNECTED", async () => {
     const alice = await makeUser(ctx.db);
     const bob = await ctx.db.user.create({
@@ -144,7 +144,7 @@ eachDatabase("relation writes", (ctx) => {
     );
   });
 
-  // 对一关系的嵌套 update / upsert / delete
+  // To-one nested update / upsert / delete
   test("to-one nested update, upsert and delete", async () => {
     const user = await makeUser(ctx.db);
     await ctx.db.user.update({
@@ -166,7 +166,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(await ctx.db.profile.count()).toBe(0);
   });
 
-  // 对一关系每次只能指定一个操作
+  // A to-one relation accepts one operation at a time
   test("a to-one relation accepts one operation at a time", async () => {
     const user = await makeUser(ctx.db);
     await expectOrmError(
@@ -180,7 +180,7 @@ eachDatabase("relation writes", (ctx) => {
     );
   });
 
-  // 可选关系可以 disconnect，必填关系不行
+  // disconnect an optional relation; required ones cannot be disconnected
   test("disconnect an optional relation and reject disconnecting a required one", async () => {
     const author = await makeUser(ctx.db);
     const reviewer = await makeUser(ctx.db);
@@ -195,7 +195,7 @@ eachDatabase("relation writes", (ctx) => {
     await expectOrmError(ctx.db.post.update({ where: { id: post.id }, data: { author: { disconnect: true } } as any }), "VALIDATION");
   });
 
-  // 多对多关系的 connect / disconnect / set / delete
+  // Many-to-many connect / disconnect / set / delete
   test("many-to-many connect, disconnect, set and delete", async () => {
     const author = await makeUser(ctx.db);
     await ctx.db.tag.createMany({ data: [{ name: "a" }, { name: "b" }, { name: "c" }] });
@@ -220,7 +220,7 @@ eachDatabase("relation writes", (ctx) => {
     });
     expect(await tagNames(post.id)).toEqual(["a", "c"]);
 
-    // 再次 connect 已关联的标签不会产生变化。
+    // Reconnecting an already linked tag produces no change.
     await ctx.db.post.update({
       where: { id: post.id },
       data: { tags: { connect: { name: "a" } } },
@@ -236,7 +236,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(await ctx.db.tag.count()).toBe(2);
   });
 
-  // 同一次 connect / set 中重复出现的目标只关联一次（回归：曾因重复插入中间表而报唯一约束错误）
+  // Repeating a target in one connect or set links it only once (regression: used to hit unique constraint errors from duplicate join table inserts)
   test("repeating a target in one connect or set links it once", async () => {
     const author = await makeUser(ctx.db);
     await ctx.db.tag.createMany({ data: [{ name: "a" }, { name: "b" }] });
@@ -260,7 +260,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(await tagNames(post.id)).toEqual(["a"]);
   });
 
-  // 删除多对多任一侧都会删除中间表关联
+  // Deleting either side of a many-to-many removes its join links
   test("deleting either side of a many-to-many removes its links", async () => {
     const author = await makeUser(ctx.db);
     const post = await ctx.db.post.create({
@@ -276,7 +276,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(y.posts).toEqual([]);
   });
 
-  // 必填一对多关系上的 set 不能让子记录失去父记录
+  // set on a required one-to-many relation cannot orphan children
   test("set on a required one-to-many relation cannot orphan children", async () => {
     const user = await ctx.db.user.create({
       data: { email: "s@x.com", posts: { create: { title: "p" } } },
@@ -285,7 +285,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(await postTitles(user.id)).toEqual(["p"]);
   });
 
-  // 反向 connect 不能抢走属于其他父记录的子记录
+  // Back connect cannot steal a record belonging to another parent
   test("back connect cannot steal a record that belongs to another parent", async () => {
     const alice = await ctx.db.user.create({
       data: { email: "a@x.com", posts: { create: { title: "mine" } } },
@@ -296,7 +296,7 @@ eachDatabase("relation writes", (ctx) => {
     expect((await ctx.db.post.findUniqueOrThrow({ where: { id: mine.id } })).authorId).toBe(alice.id);
   });
 
-  // 嵌套写入失败时整个操作回滚
+  // A failing nested write rolls back the whole operation
   test("a failing nested write rolls back the whole operation", async () => {
     await ctx.db.tag.create({ data: { name: "dup" } });
     await expectOrmError(
@@ -312,7 +312,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(await ctx.db.post.count()).toBe(0);
   });
 
-  // onDelete: Cascade 级联删除，SetNull 置空引用
+  // onDelete: Cascade cascades deletes, SetNull clears references
   test("onDelete Cascade removes dependents and SetNull clears references", async () => {
     const author = await makeUser(ctx.db);
     const reviewer = await makeUser(ctx.db);
@@ -335,7 +335,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(await ctx.db.profile.count()).toBe(0);
   });
 
-  // 默认的 Restrict 阻止删除仍被引用的父记录
+  // Default Restrict blocks deleting a referenced parent
   test("Restrict (the default) blocks deleting a referenced parent", async () => {
     const account = await ctx.db.account.create({
       data: { email: "r@x.com", entries: { create: { title: "e" } } },
@@ -343,7 +343,7 @@ eachDatabase("relation writes", (ctx) => {
     await expectOrmError(ctx.db.account.forceDelete({ where: { id: account.id } }), "FOREIGN_KEY_CONSTRAINT");
   });
 
-  // 显式 onDelete: Restrict / NoAction 阻止删除仍被引用的父记录，解除引用后可删
+  // Explicit onDelete: Restrict / NoAction block deleting a referenced parent; removal is allowed after clearing references
   test.each([
     ["restrictParent", "restrictChild"],
     ["noActionParent", "noActionChild"],
@@ -359,7 +359,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(await db[parentModel].count()).toBe(0);
   });
 
-  // onUpdate: Cascade 在自然键主键变更时同步更新子记录外键（参照动作由数据库执行，raw SQL 同样生效）
+  // onUpdate: Cascade propagates natural key changes to child FKs (referential action runs in the database, raw SQL also applies)
   test("onUpdate Cascade propagates a natural key change to children", async () => {
     const mysqlLike = ctx.target === "mysql" || ctx.target === "mariadb";
     await ctx.db.keyedParent.create({ data: { code: "old", children: { create: {} } } });
@@ -376,7 +376,7 @@ eachDatabase("relation writes", (ctx) => {
     ).toEqual(["new"]);
   });
 
-  // 自关联父记录删除后子记录 parentId 置空
+  // Self-relation parent SetNull on delete
   test("self relation parent SetNull on delete", async () => {
     const root = await ctx.db.category.create({
       data: { name: "root", children: { create: { name: "leaf" } } },
@@ -386,7 +386,7 @@ eachDatabase("relation writes", (ctx) => {
     expect(leaf.parentId).toBeNull();
   });
 
-  // 嵌套写入最多 8 层
+  // Nested writes are limited to 8 levels
   test("nested writes are limited to 8 levels", async () => {
     let data: any = { name: "deep" };
     for (let i = 0; i < 10; i++) {

@@ -1,10 +1,10 @@
-// 语句数量（确定性的性能保证）：关系加载按每批 200 个父键查询、不出现 N+1，
-// createMany 按 900 个参数的预算分批，嵌套写入的语句数随数据量线性增长。
-// 通过 logger 收到的 query 事件计数，不依赖耗时，因此可以放进常规测试。
+// Statement counts (deterministic performance guarantee): relation loads query in batches of 200 parent keys, no N+1,
+// createMany splits by a 900-parameter budget; nested write statement count grows linearly with data.
+// Count query events received via logger, independent of duration, so it fits in regular tests.
 import { expect, test } from "bun:test";
 import { eachDatabase, makeUser } from "../helpers/client.js";
 
-/** 关系加载每批的父键数量上限。 */
+/** Parent key batch size limit for relation loading. */
 const BATCH = 200;
 const batches = (n: number) => {
   return Math.ceil(n / BATCH);
@@ -25,7 +25,7 @@ eachDatabase("statement batching", (ctx) => {
     return ctx.target === "mysql" || ctx.target === "mariadb";
   };
 
-  /** 创建 n 个用户，每人 posts 篇文章和一份资料；用 createMany 以免准备数据本身太慢。 */
+  /** Create n users, each with posts articles and one profile; use createMany to keep seeding fast. */
   async function seed(n: number, posts: number) {
     await ctx.db.user.createMany({
       data: Array.from({ length: n }, (_, i) => {
@@ -49,7 +49,7 @@ eachDatabase("statement batching", (ctx) => {
     return users;
   }
 
-  // 250 个父记录的多层 include：每个关系按批加载，查询数与父记录数无关
+  // Nested includes of 250 parents: each relation loads in batches, query count independent of parent count
   test("nested includes load each relation in batches, not per parent", async () => {
     await seed(250, 2);
     const users = await ctx.db.user.findMany({
@@ -61,11 +61,11 @@ eachDatabase("statement batching", (ctx) => {
         return u.posts.length === 2 && u.profile !== null;
       }),
     ).toBeTrue();
-    // 根查询 + profile 批次 + posts 批次 + 文章作者批次；500 篇文章只有 250 个不同的作者，外键先去重
+    // Root query + profile batch + posts batch + post-author batch; 500 posts share only 250 distinct authors, FKs deduplicated first
     expect(selects().length).toBe(1 + batches(250) + batches(250) + batches(250));
   });
 
-  // _count 同样按批计数，不逐个父记录查询
+  // _count also counts in batches, not per parent
   test("relation counts are batched", async () => {
     await seed(250, 3);
     const rows = await ctx.db.user.findMany({
@@ -79,7 +79,7 @@ eachDatabase("statement batching", (ctx) => {
     expect(selects().length).toBeLessThanOrEqual(1 + 2 * batches(250));
   });
 
-  // 多对多 include 也按批加载
+  // Many-to-many includes are also batched
   test("many-to-many includes are batched", async () => {
     const author = await makeUser(ctx.db);
     await ctx.db.tag.createMany({
@@ -106,7 +106,7 @@ eachDatabase("statement batching", (ctx) => {
     expect(selects().length).toBeLessThanOrEqual(1 + batches(30) + 1);
   });
 
-  // 对多关系的分页按父记录独立计算，但仍是一条批量查询
+  // Per-parent pagination on to-many relations is computed independently but stays one batched query
   test("per-parent pagination of a to-many include stays one batched query", async () => {
     await seed(120, 5);
     const users = await ctx.db.user.findMany({
@@ -120,7 +120,7 @@ eachDatabase("statement batching", (ctx) => {
     expect(selects().length).toBe(1 + batches(120));
   });
 
-  // createMany 按参数预算分批：每行 2 个参数时每批最多 450 行
+  // createMany splits rows by parameter budget: 450 rows per batch at 2 params per row
   test("createMany splits rows by the parameter budget", async () => {
     const rows = 2000;
     ctx.events.length = 0;
@@ -131,12 +131,12 @@ eachDatabase("statement batching", (ctx) => {
     });
     expect(await ctx.db.user.count()).toBe(rows);
     const statements = inserts();
-    // 每行写入的列数取决于默认值（role、createdAt、updatedAt 也会显式绑定），所以从 SQL 里读出列数
+    // Column count per row depends on defaults (role, createdAt, updatedAt are also bound explicitly), so read it from the SQL
     const columns = statements[0].match(/\(([^)]*)\)/)?.[1].split(",").length ?? 1;
     expect(statements.length).toBe(Math.ceil(rows / Math.floor(900 / columns)));
   });
 
-  // skipDuplicates 在 SQLite / PostgreSQL 上仍是批量语句；MySQL 逐行执行以保证计数准确
+  // skipDuplicates stays batched on SQLite/PostgreSQL; MySQL executes row-by-row for accurate counts
   test("skipDuplicates stays batched where ON CONFLICT exists", async () => {
     const data = Array.from({ length: 300 }, (_, i) => {
       return { email: `s${i % 150}@x.com` };
@@ -150,7 +150,7 @@ eachDatabase("statement batching", (ctx) => {
     }
   });
 
-  // 嵌套创建 50 篇文章：语句数随子记录线性增长，没有额外的逐条读取放大
+  // Nested create of 50 posts: statements grow linearly with children, no extra per-row read amplification
   test("nested create statements grow linearly with the children", async () => {
     const count = async (n: number) => {
       ctx.events.length = 0;
@@ -169,11 +169,11 @@ eachDatabase("statement batching", (ctx) => {
     const small = await count(10);
     const large = await count(50);
     const perChild = (large - small) / 40;
-    // 每个子记录最多一条插入加一条读回（MySQL 没有 RETURNING）
+    // Each child is at most one insert plus one read-back (MySQL has no RETURNING)
     expect(perChild).toBeLessThanOrEqual(mysqlLike() ? 2 : 1);
   });
 
-  // updateMany 在没有软删除外键校验时是一条集合式 UPDATE
+  // updateMany is a single set-based UPDATE when there is no soft-delete FK check
   test("updateMany is a single set-based statement", async () => {
     await seed(300, 0);
     await ctx.db.user.updateMany({ where: { age: { lt: 200 } }, data: { name: "bulk" } });
@@ -183,7 +183,7 @@ eachDatabase("statement batching", (ctx) => {
     expect(updates).toHaveLength(1);
   });
 
-  // findManyAndCount 只发两条查询（列表与总数），外加快照事务
+  // findManyAndCount issues exactly two queries (list and total), plus a snapshot transaction
   test("findManyAndCount issues exactly one list and one count query", async () => {
     await seed(50, 0);
     await ctx.db.user.findManyAndCount({ take: 10, orderBy: { id: "asc" } });

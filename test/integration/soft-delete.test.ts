@@ -1,4 +1,4 @@
-// 软删除：可见性、恢复、物理删除、唯一键占用和关系上的约束。
+// Soft delete: visibility, restore, physical delete, unique key occupancy and relation constraints.
 import { expect, test } from "bun:test";
 import { eachDatabase, expectOrmError } from "../helpers/client.js";
 
@@ -9,7 +9,7 @@ eachDatabase("soft delete", (ctx) => {
     });
   };
 
-  // delete 写入删除时间，记录在默认查询中隐藏
+  // delete sets the deletion time and hides the record
   test("delete sets the deletion time and hides the record", async () => {
     const row = await account();
     const deleted = await ctx.db.account.delete({ where: { id: row.id } });
@@ -20,7 +20,7 @@ eachDatabase("soft delete", (ctx) => {
     expect(await ctx.db.account.count({ deleted: "include" })).toBe(1);
   });
 
-  // deleted: 'include' / 'only' 控制可见性
+  // deleted: 'include' / 'only' control visibility
   test("deleted: include and only control visibility", async () => {
     const kept = await account("kept@x.com");
     const gone = await account("gone@x.com");
@@ -36,7 +36,7 @@ eachDatabase("soft delete", (ctx) => {
     expect(await ctx.db.account.findUnique({ where: { id: gone.id }, deleted: "include" })).not.toBeNull();
   });
 
-  // restore 恢复记录，restoreMany 返回恢复条数
+  // restore brings a record back, restoreMany returns the restored count
   test("restore brings a record back and restoreMany counts restored rows", async () => {
     const row = await account();
     await ctx.db.account.delete({ where: { id: row.id } });
@@ -50,13 +50,13 @@ eachDatabase("soft delete", (ctx) => {
     expect(await ctx.db.entry.count()).toBe(2);
   });
 
-  // restoreMany 必须显式提供非空 where
+  // restoreMany requires an explicit non-empty where
   test("restoreMany requires where", async () => {
     await expectOrmError((ctx.db.account.restoreMany as any)(), "VALIDATION");
     await expectOrmError(ctx.db.account.restoreMany({ where: {} }), "VALIDATION");
   });
 
-  // forceDelete 物理删除记录
+  // forceDelete removes rows physically
   test("forceDelete removes rows physically", async () => {
     const row = await ctx.db.account.create({ data: { email: "f@x.com" } });
     await ctx.db.account.forceDelete({ where: { id: row.id } });
@@ -64,7 +64,7 @@ eachDatabase("soft delete", (ctx) => {
     expect(await ctx.db.entry.forceDeleteMany({ where: { id: { gt: 0 } } })).toEqual({ count: 0 });
   });
 
-  // 普通更新跳过已删除记录，删除时间字段只读
+  // Ordinary updates skip deleted records; the deletion-time field is read-only
   test("ordinary updates skip deleted records and the management field is read-only", async () => {
     const row = await account();
     await ctx.db.account.delete({ where: { id: row.id } });
@@ -79,14 +79,14 @@ eachDatabase("soft delete", (ctx) => {
     );
   });
 
-  // 已软删除的记录仍然占用唯一键
+  // Deleted records still occupy unique keys
   test("deleted records keep occupying unique keys", async () => {
     const row = await account("same@x.com");
     await ctx.db.account.delete({ where: { id: row.id } });
     await expectOrmError(ctx.db.account.create({ data: { email: "same@x.com" } }), "UNIQUE_CONSTRAINT");
   });
 
-  // upsert 不会恢复已删除的记录
+  // upsert does not restore a deleted record
   test("upsert does not restore a deleted record", async () => {
     const row = await account("up@x.com");
     await ctx.db.account.delete({ where: { id: row.id } });
@@ -100,7 +100,7 @@ eachDatabase("soft delete", (ctx) => {
     expect(await ctx.db.account.count()).toBe(0);
   });
 
-  // 预加载和关系过滤默认隐藏已删除的子记录
+  // Eager loading and relation filters hide deleted children by default
   test("eager loading and relation filters hide deleted children", async () => {
     const row = await account();
     const e1 = await ctx.db.entry.findFirstOrThrow({ where: { title: "e1" } });
@@ -130,14 +130,14 @@ eachDatabase("soft delete", (ctx) => {
     expect(await ctx.db.account.count({ where: { entries: { some: { title: "e1" } } } })).toBe(0);
   });
 
-  // 必填关系的目标已被删除时抛出 SOFT_DELETED_RELATION
+  // A required relation to a deleted target raises SOFT_DELETED_RELATION
   test("a required relation to a deleted target raises SOFT_DELETED_RELATION", async () => {
     const row = await account();
     await ctx.db.account.delete({ where: { id: row.id } });
     await expectOrmError(ctx.db.entry.findMany({ include: { account: true } }), "SOFT_DELETED_RELATION");
   });
 
-  // 外键或 connect 指向已删除记录时抛出 SOFT_DELETED_REFERENCE
+  // Writing a foreign key or connect to a deleted target raises SOFT_DELETED_REFERENCE
   test("writing a foreign key to a deleted target raises SOFT_DELETED_REFERENCE", async () => {
     const row = await ctx.db.account.create({ data: { email: "ref@x.com" } });
     await ctx.db.account.delete({ where: { id: row.id } });
@@ -145,16 +145,16 @@ eachDatabase("soft delete", (ctx) => {
     await expectOrmError(ctx.db.entry.create({ data: { title: "orphan", account: { connect: { id: row.id } } } }), "SOFT_DELETED_REFERENCE");
   });
 
-  // restore 需要 @@softDelete；在普通模型上 forceDelete 就是普通删除
+  // restore requires @@softDelete; on regular models forceDelete is a plain delete
   test("restore needs @@softDelete; forceDelete is a plain delete on other models", async () => {
-    // 生成的类型在每个模型上都暴露了 restore，只有运行时会拒绝。
+    // Generated types expose restore on every model; only runtime rejects it.
     await expectOrmError(ctx.db.user.restore({ where: { id: 1 } }), "VALIDATION");
     await expectOrmError(ctx.db.user.restoreMany({ where: { id: { gt: 0 } } }), "VALIDATION");
     await ctx.db.user.create({ data: { email: "plain@x.com" } });
     expect(await ctx.db.user.forceDeleteMany({ where: { id: { gt: 0 } } })).toEqual({ count: 1 });
   });
 
-  // 聚合默认排除已删除的记录
+  // Aggregations exclude deleted rows by default
   test("aggregates and groupBy exclude deleted rows", async () => {
     await account("x@x.com");
     const gone = await account("y@x.com");
