@@ -8,10 +8,33 @@ const repository = "https://github.com/ZhangGuangHuiCoder/tsorm";
 
 const base = process.env.DOCS_BASE ?? "/";
 
-// First visit lands on the English root; hop to /zh/ when the browser is
-// Chinese and no preference was stored yet. A stored choice disables further
-// auto redirects, so manually picking English is respected.
-const localeDetectScript = `(function(){try{var b=${JSON.stringify(base)};if(localStorage.getItem("tsorm-locale"))return;var n=(navigator.language||"").toLowerCase();var p=location.pathname.replace(/index\\.html$/,"");if(p.charAt(p.length-1)!=="/")p+="/";if(p!==b)return;if(n.indexOf("zh")===0){localStorage.setItem("tsorm-locale","zh");location.replace(b+"zh/");}}catch(e){}})();`;
+// Inline boot script: declare the Baidu Tongji queue, inject hm.js async so
+// head parsing is never blocked, then hop a first Chinese visit to /zh/
+// unless a choice is stored. A redirect just lets the page view land on the
+// target URL; SPA route views are reported by the theme's router hook.
+const bootScript = `
+var _hmt = _hmt || [];
+(function () {
+  var hm = document.createElement("script");
+  hm.src = "https://hm.baidu.com/hm.js?f013a68231516a5dede47494c9feaf55";
+  var s = document.getElementsByTagName("script")[0];
+  s.parentNode.insertBefore(hm, s);
+})();
+(function () {
+  try {
+    var b = ${JSON.stringify(base)};
+    if (localStorage.getItem("tsorm-locale")) return;
+    var n = (navigator.language || "").toLowerCase();
+    var p = location.pathname.replace(/index\\.html$/, "");
+    if (p.charAt(p.length - 1) !== "/") p += "/";
+    if (p !== b) return;
+    if (n.indexOf("zh") === 0) {
+      localStorage.setItem("tsorm-locale", "zh");
+      location.replace(b + "zh/");
+    }
+  } catch (e) {}
+})();
+`;
 
 const sections: Section[] = [
   [
@@ -89,7 +112,6 @@ const sections: Section[] = [
         "Adapters",
         [
           ["Adapter Overview", "adapters/overview"],
-          ["SQLite", "adapters/sqlite"],
           ["MySQL / MariaDB", "adapters/mysql"],
           ["PostgreSQL", "adapters/postgres"],
         ],
@@ -163,7 +185,6 @@ const zhPageLabels: Record<string, string> = {
   "Capability Matrix": "能力对比",
   Adapters: "适配器",
   "Adapter Overview": "适配器概览",
-  SQLite: "SQLite",
   "MySQL / MariaDB": "MySQL / MariaDB",
   PostgreSQL: "PostgreSQL",
   "Versioned Migrations": "版本化迁移",
@@ -197,8 +218,7 @@ function sidebarItems(prefix: string, locale: "en" | "zh", pages: (Page | Group)
   });
 }
 
-// vitepress.dev scopes the sidebar to the section being read: guide pages list
-// under the guide, reference pages under the reference.
+// VitePress scopes the sidebar to the section being read.
 function sidebar(prefix: string, locale: "en" | "zh"): DefaultTheme.SidebarMulti {
   const map: DefaultTheme.SidebarMulti = {};
   for (const [section, pages] of sections) {
@@ -215,24 +235,25 @@ function sidebar(prefix: string, locale: "en" | "zh"): DefaultTheme.SidebarMulti
 }
 
 function nav(prefix: string, locale: "en" | "zh") {
-  return ["Guide", "Schema", "Client", "Databases", "Reference"]
-    .map((section) => [section, firstPage[section]])
-    .map(([section, slug]) => ({
+  return sections.map(([section]) => {
+    const path = sectionPath(prefix, section);
+    return {
       text: locale === "zh" ? zhSectionTitles[section] : section,
-      link: `${sectionPath(prefix, section)}${slug}`,
-      activeMatch: `^${sectionPath(prefix, section)}`,
-    }));
+      link: `${path}${firstPage[section]}`,
+      activeMatch: `^${path}`,
+    };
+  });
 }
 
 export default defineConfig({
   lang: "en-US",
   title: "TSORM",
-  description: "Define models with a TypeScript-flavored DSL and access SQLite, MySQL, and PostgreSQL through a type-safe client.",
+  description: "Define models with a TypeScript-flavored DSL and access MySQL, MariaDB, and PostgreSQL through a type-safe client.",
   base,
   cleanUrls: true,
   head: [
     ["link", { rel: "icon", type: "image/svg+xml", href: `${base}logo.svg` }],
-    ["script", {}, localeDetectScript],
+    ["script", {}, bootScript],
   ],
   markdown: {
     lineNumbers: true,
@@ -246,7 +267,7 @@ export default defineConfig({
   },
   themeConfig: {
     logo: { src: "/logo.svg", alt: "TSORM logo" },
-    // sidebar is matched by path, so one map covers both locales.
+    // Sidebar keys are path prefixes, so one map covers both locales.
     sidebar: {
       ...sidebar("/", "en"),
       ...sidebar("/zh/", "zh"),
@@ -260,9 +281,6 @@ export default defineConfig({
     darkModeSwitchLabel: "Appearance",
     lightModeSwitchTitle: "Switch to light theme",
     darkModeSwitchTitle: "Switch to dark theme",
-    navMenuLabel: "Main Navigation",
-    mobileMenuLabel: "Menu",
-    extraMenuLabel: "More options",
     skipToContentLabel: "Skip to content",
     langMenuLabel: "Change language",
     externalLinkIcon: true,
@@ -303,7 +321,7 @@ export default defineConfig({
       label: "English",
       lang: "en-US",
       title: "TSORM",
-      description: "Define models with a TypeScript-flavored DSL and access SQLite, MySQL, and PostgreSQL through a type-safe client.",
+      description: "Define models with a TypeScript-flavored DSL and access MySQL, MariaDB, and PostgreSQL through a type-safe client.",
       // nav is a flat array, so it must be provided per locale.
       themeConfig: {
         nav: nav("/", "en"),
@@ -313,7 +331,7 @@ export default defineConfig({
       label: "简体中文",
       lang: "zh-CN",
       title: "TSORM",
-      description: "用 TypeScript 风格的 DSL 定义模型，通过类型安全的客户端访问 SQLite、MySQL 和 PostgreSQL。",
+      description: "用 TypeScript 风格的 DSL 定义模型，通过类型安全的客户端访问 MySQL、MariaDB 和 PostgreSQL。",
       themeConfig: {
         nav: nav("/zh/", "zh"),
         outline: { level: [2, 3], label: "本页导航" },
@@ -324,32 +342,18 @@ export default defineConfig({
         darkModeSwitchLabel: "切换主题",
         lightModeSwitchTitle: "切换到浅色模式",
         darkModeSwitchTitle: "切换到深色模式",
-        navMenuLabel: "主导航",
-        mobileMenuLabel: "菜单",
-        extraMenuLabel: "更多选项",
         skipToContentLabel: "跳到正文",
         langMenuLabel: "切换语言",
-        editLink: { text: "在 GitHub 上编辑此页" },
+        editLink: {
+          pattern: `${repository}/edit/main/docs/:path`,
+          text: "在 GitHub 上编辑此页",
+        },
         notFound: {
           title: "页面不存在",
           quote: "你访问的页面不存在。",
-          link: "/zh/",
           linkText: "返回首页",
           linkLabel: "返回首页",
         },
-      },
-      markdown: {
-        container: {
-          infoLabel: "注意",
-          noteLabel: "说明",
-          tipLabel: "提示",
-          warningLabel: "警告",
-          dangerLabel: "危险",
-          detailsLabel: "详细信息",
-          importantLabel: "重要",
-          cautionLabel: "小心",
-        },
-        codeCopyButton: { tooltipText: "复制代码", copiedText: "已复制" },
       },
     },
   },

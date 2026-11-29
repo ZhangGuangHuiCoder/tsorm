@@ -49,21 +49,20 @@ await db.$transaction(
 | `maxWait`        | 毫秒 | 获取连接的最长等待时间，超时报 `TRANSACTION_MAX_WAIT` |
 | `timeout`        | 毫秒 | 事务的最长工作时间，超时报 `TRANSACTION_TIMEOUT`      |
 
-`maxWait` 与 `timeout` 默认都不设置：获取连接会一直等待，事务也没有时间预算。回调返回后，等待队列中的语句完成期间仍受超时限制；`timeout` 到期后事务拒绝后续操作并回滚，MySQL 和 PostgreSQL 通过独立连接尝试取消执行中的语句（`KILL QUERY` / `pg_cancel_backend`），属于尽力执行。回滚与连接释放仍需等待执行中的操作结束，因此 `timeout` 不是调用耗时的严格上限；SQLite 同步语句无法被 JavaScript 定时器中断。
+`maxWait` 与 `timeout` 默认都不设置：获取连接会一直等待，事务也没有时间预算。回调返回后，等待队列中的语句完成期间仍受超时限制；`timeout` 到期后事务拒绝后续操作并回滚，MySQL 和 PostgreSQL 通过独立连接尝试取消执行中的语句（`KILL QUERY` / `pg_cancel_backend`），属于尽力执行。回滚与连接释放仍需等待执行中的操作结束，因此 `timeout` 不是调用耗时的严格上限。
 
 ## 隔离级别
 
-| 隔离级别          | SQLite | MySQL / MariaDB | PostgreSQL |
-| ----------------- | ------ | --------------- | ---------- |
-| `read committed`  | 拒绝   | 支持            | 支持       |
-| `repeatable read` | 拒绝   | 支持            | 支持       |
-| `serializable`    | 支持   | 支持            | 支持       |
+| 隔离级别          | MySQL / MariaDB | PostgreSQL |
+| ----------------- | --------------- | ---------- |
+| `read committed`  | 支持            | 支持       |
+| `repeatable read` | 支持            | 支持       |
+| `serializable`    | 支持            | 支持       |
 
 不支持的隔离级别在开启事务前报 `UNSUPPORTED_CAPABILITY`。省略时的行为：
 
 | 数据库     | 省略隔离级别时的服务器行为    | 其中能否调用 `findManyAndCount` |
 | ---------- | ----------------------------- | ------------------------------- |
-| SQLite     | `serializable`                | 可以                            |
 | MySQL      | 会话默认（`REPEATABLE READ`） | 可以                            |
 | PostgreSQL | 会话默认（`READ COMMITTED`）  | 否，报 `TRANSACTION_ISOLATION`  |
 
@@ -76,7 +75,7 @@ await db.$transaction(
 - **串行执行**：同一事务内并发发起的操作排队串行执行；提交前会等待已入队的操作完成。
 - **失败后只能回滚**：任一数据库操作失败后，即使业务代码捕获了错误，事务也只能回滚，后续操作报 `TRANSACTION_ABORTED`。
 - **错误透传、结束后不可复用**：回调中抛出的错误原样保留；事务结束后使用 `tx` 报 `TRANSACTION_CLOSED`。
-- **回滚失败**：`ROLLBACK` 本身失败时，MySQL 和 PostgreSQL 丢弃该连接，不放回连接池；SQLite 将唯一的连接标记为不可用，后续请求报 `CLIENT_CLOSED`。
+- **回滚失败**：`ROLLBACK` 本身失败时，MySQL 和 PostgreSQL 丢弃该连接，不放回连接池。
 
 ## 嵌套事务
 

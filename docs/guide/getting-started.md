@@ -1,14 +1,21 @@
 ---
-description: Install TSORM, define your first model, generate the client, and run a query.
+description: Install TSORM, start a PostgreSQL database, define your first model, generate the client, and run a query.
 ---
 
 # Getting Started
 
-This tutorial uses SQLite — no database server needed — and ends with a client that writes and queries data.
+This tutorial uses PostgreSQL and ends with a client that writes and queries data. MySQL / MariaDB works the same way — swap the connection URL.
 
 ## Prerequisites
 
-- Node.js 22.15 or later (all maintained LTS lines); this tutorial uses SQLite with no extra install — other databases require MySQL 8.0.16, MariaDB 10.6, or PostgreSQL 14
+- Node.js 20.0 or later
+- A PostgreSQL 14+ server; the quickest way is Docker:
+
+```bash
+docker run --name tsorm-postgres -e POSTGRES_PASSWORD=test_password -e POSTGRES_DB=app -p 127.0.0.1:5432:5432 -d postgres:14
+```
+
+MySQL 8.0.16+ and MariaDB 10.6+ are equally supported.
 
 ## Install
 
@@ -32,7 +39,7 @@ bun add @ofis/tsorm
 
 :::
 
-The `mariadb` and `pg` clients ship with the package; SQLite uses the built-in `node:sqlite`. Installing also provides the `tsorm` command — see [CLI](../reference/cli/overview.md).
+The `mariadb` and `pg` clients ship with the package. Installing also provides the `tsorm` command — see [CLI](../reference/cli/overview.md).
 
 ## Define Models
 
@@ -64,7 +71,7 @@ tsorm generate --schema schema.orm --out generated/client.ts
 ## Create the Tables
 
 ```bash
-DATABASE_URL=file:./app.sqlite tsorm push
+DATABASE_URL=postgresql://postgres:test_password@127.0.0.1:5432/app tsorm push
 ```
 
 `push` is for prototyping; real projects manage schema changes with [versioned migrations](../databases/migrations.md).
@@ -75,7 +82,7 @@ DATABASE_URL=file:./app.sqlite tsorm push
 import { createClient } from "./generated/client.ts";
 
 const db = createClient({
-  connection: "file:./app.sqlite",
+  connection: "postgresql://postgres:test_password@127.0.0.1:5432/app",
 });
 
 try {
@@ -103,4 +110,4 @@ node main.ts
 ## Next Steps
 
 - [Schema](../schema/overview.md): field types, relations, and constraints; core operations in [Queries](../client/queries.md), [Create](../client/create.md), [Update](../client/update.md), [Delete](../client/delete.md)
-- [Full example](./examples.md): run the example project covering all three databases
+- [Full example](./examples.md): run the example project covering all supported databases

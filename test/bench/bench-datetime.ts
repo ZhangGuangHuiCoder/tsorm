@@ -63,27 +63,27 @@ function microBench(name: string, fn: () => void): void {
 
 bench("decode — no datetime column", rowsISO, (current) => {
   for (const row of current) {
-    sink = decode(noDate, row, "inlineDates");
+    sink = decode(noDate, row);
   }
 });
 bench("decode — datetime is NULL", rowsNull, (current) => {
   for (const row of current) {
-    sink = decode(withDate, row, "inlineDates");
+    sink = decode(withDate, row);
   }
 });
-bench("decode — ISO string (SQLite default)", rowsISO, (current) => {
+bench("decode — ISO string (text columns)", rowsISO, (current) => {
   for (const row of current) {
-    sink = decode(withDate, row, "inlineDates");
+    sink = decode(withDate, row);
   }
 });
 bench("decode — integer milliseconds (dateStorage=timestamp)", rowsMs, (current) => {
   for (const row of current) {
-    sink = decode(withTs, row, "inlineDates");
+    sink = decode(withTs, row);
   }
 });
 bench("decode — value is already a Date object", rowsDate, (current) => {
   for (const row of current) {
-    sink = decode(withDate, row, "inlineDates");
+    sink = decode(withDate, row);
   }
 });
 

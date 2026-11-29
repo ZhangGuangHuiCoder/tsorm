@@ -1,7 +1,7 @@
 {
   "name": "@ofis/tsorm",
-  "version": "0.1.0",
-  "description": "A type-safe TypeScript ORM with one API for SQLite, MySQL/MariaDB and PostgreSQL",
+  "version": "0.2.0",
+  "description": "A type-safe TypeScript ORM with one API for MySQL/MariaDB and PostgreSQL",
   "keywords": [
     "database",
     "mariadb",
@@ -14,7 +14,6 @@
     "relations",
     "schema",
     "sql",
-    "sqlite",
     "type-safe",
     "typescript"
   ],
@@ -36,9 +35,6 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": "./dist/index.js",
-    "./adapters/sqlite": "./dist/adapters/sqlite/index.js",
-    "./adapters/mysql": "./dist/adapters/mysql/index.js",
-    "./adapters/postgres": "./dist/adapters/postgres/index.js",
     "./schema": "./dist/schema/index.js",
     "./migrations": "./dist/migrations/index.js"
   },
@@ -63,10 +59,10 @@
     "@types/vscode": "~1.85.0",
     "@vscode/vsce": "~4.1.1",
     "typescript": "~6.0.3",
-    "vitepress": "2.0.0-alpha.21"
+    "vitepress": "~1.6.4"
   },
   "engines": {
-    "node": ">=22.15.0"
+    "node": ">=20.0.0"
   },
   "trustedDependencies": [
     "@vscode/vsce-sign"

@@ -1,23 +1,20 @@
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import mariadb, { type PoolConfig as MariaPoolConfig } from "mariadb";
 import pg from "pg";
 import { mysql, mysqlSchemaSQL } from "../../src/adapters/mysql/index.js";
 import { postgres, postgresSchemaSQL } from "../../src/adapters/postgres/index.js";
-import { sqlite, sqliteSchemaSQL } from "../../src/adapters/sqlite/index.js";
 import { parseSchema, type Schema } from "../../src/schema/index.js";
-import type { Adapter } from "../../src/index.js";
+import type { Adapter } from "../../src/core/adapter.js";
 
 /**
  * Databases to run in integration tests.
  *
- * SQLite always runs; server databases come from `examples/compose.yaml` and are automatically
- * included when reachable. Use `TEST_DATABASES=sqlite,postgres` to specify explicitly; a database
- * listed explicitly but unreachable causes the test run to fail instead of being silently skipped.
+ * Server databases come from `examples/compose.yaml` and are automatically included when
+ * reachable. Use `TEST_DATABASES=postgres,mysql` to specify explicitly; a database listed
+ * explicitly but unreachable causes the test run to fail instead of being silently skipped.
  */
-export type Target = "sqlite" | "postgres" | "mysql" | "mariadb";
+export type Target = "postgres" | "mysql" | "mariadb";
 
 const env = process.env;
 
@@ -28,7 +25,7 @@ const fixtureSchema = (): Schema => {
 
 /** Adapter that creates tables from the schema after connecting (adapters themselves do not provide DDL; tests set up their own). */
 export function initialized(adapter: Adapter, schema: Schema = fixtureSchema()): Adapter {
-  const ddl = { sqlite: sqliteSchemaSQL, postgres: postgresSchemaSQL, mysql: mysqlSchemaSQL }[adapter.name as "sqlite"];
+  const ddl = { postgres: postgresSchemaSQL, mysql: mysqlSchemaSQL }[adapter.name as "postgres"];
   return {
     name: adapter.name,
     dialect: adapter.dialect,
@@ -86,7 +83,7 @@ async function reachable(target: Target): Promise<boolean> {
       const client = new pg.Client(pgConfig());
       await client.connect();
       await client.end();
-    } else if (target !== "sqlite") {
+    } else {
       const conn = await mariadb.createConnection(mysqlConfig(target));
       await conn.end();
     }
@@ -107,14 +104,14 @@ export function parseTargets(value: string | undefined): Target[] | undefined {
       return item.trim();
     })
     .filter(Boolean);
-  const allowed: Target[] = ["sqlite", "postgres", "mysql", "mariadb"];
+  const allowed: Target[] = ["postgres", "mysql", "mariadb"];
   if (
     !selected.length ||
     selected.some((item) => {
       return !allowed.includes(item as Target);
     })
   ) {
-    throw new Error("TEST_DATABASES must list sqlite, postgres, mysql or mariadb");
+    throw new Error("TEST_DATABASES must list postgres, mysql or mariadb");
   }
   return [...new Set(selected)] as Target[];
 }
@@ -132,12 +129,9 @@ async function detect(): Promise<Target[]> {
   }
   const servers: Target[] = ["postgres", "mysql", "mariadb"];
   const found = await Promise.all(servers.map(reachable));
-  return [
-    "sqlite",
-    ...servers.filter((_, i) => {
-      return found[i];
-    }),
-  ];
+  return servers.filter((_, i) => {
+    return found[i];
+  });
 }
 
 export const targets: Target[] = await detect();
@@ -157,24 +151,9 @@ export interface Sandbox {
   dispose(): Promise<void>;
 }
 
-/** Create a sandbox: SQLite uses a temp file, PostgreSQL creates a schema, MySQL / MariaDB creates a database. */
+/** Create a sandbox: PostgreSQL creates a schema, MySQL / MariaDB creates a database. */
 export async function sandbox(target: Target): Promise<Sandbox> {
   const name = uniqueName();
-  if (target === "sqlite") {
-    const dir = mkdtempSync(join(tmpdir(), "tsorm-test-"));
-    const filename = join(dir, name + ".db");
-    return {
-      target,
-      adapter: (initialize: boolean | Schema = true) => {
-        const adapter = sqlite({ connection: "file:" + filename });
-        return initialize === false ? adapter : initialized(adapter, initialize === true ? undefined : initialize);
-      },
-      url: "file:" + filename,
-      dispose: async () => {
-        return rmSync(dir, { recursive: true, force: true });
-      },
-    };
-  }
   if (target === "postgres") {
     const admin = new pg.Client(pgConfig());
     await admin.connect();
@@ -184,9 +163,7 @@ export async function sandbox(target: Target): Promise<Sandbox> {
     return {
       target,
       adapter: (initialize: boolean | Schema = true) => {
-        const adapter = postgres({
-          connection: `postgresql://${encodeURIComponent(String(c.user))}:${encodeURIComponent(String(c.password))}@${c.host}:${c.port}/${c.database}?schema=${name}`,
-        });
+        const adapter = postgres(`postgresql://${encodeURIComponent(String(c.user))}:${encodeURIComponent(String(c.password))}@${c.host}:${c.port}/${c.database}?schema=${name}`);
         return initialize === false ? adapter : initialized(adapter, initialize === true ? undefined : initialize);
       },
       url: `postgresql://${c.user}:${c.password}@${c.host}:${c.port}/${c.database}?schema=${name}`,
@@ -205,9 +182,7 @@ export async function sandbox(target: Target): Promise<Sandbox> {
   return {
     target,
     adapter: (initialize: boolean | Schema = true) => {
-      const adapter = mysql({
-        connection: `mysql://${encodeURIComponent(String(c.user))}:${encodeURIComponent(String(c.password))}@${c.host}:${c.port}/${name}?allowPublicKeyRetrieval=true`,
-      });
+      const adapter = mysql(`mysql://${encodeURIComponent(String(c.user))}:${encodeURIComponent(String(c.password))}@${c.host}:${c.port}/${name}?allowPublicKeyRetrieval=true`);
       return initialize === false ? adapter : initialized(adapter, initialize === true ? undefined : initialize);
     },
     url: `mysql://${c.user}:${c.password}@${c.host}:${c.port}/${name}?allowPublicKeyRetrieval=true`,

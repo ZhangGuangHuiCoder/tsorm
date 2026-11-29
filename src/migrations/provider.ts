@@ -17,7 +17,7 @@ export class MigrationError extends Error {
  * 对迁移必须保留的物理表名返回 true。
  * True for physical table names migrations must leave alone.
  */
-export type KeepTable = (name: string) => boolean;
+type KeepTable = (name: string) => boolean;
 
 /**
  * 渲染后的迁移分节：一个注释标题及其下的语句。

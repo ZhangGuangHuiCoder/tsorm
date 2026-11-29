@@ -1,11 +1,10 @@
 # 完整示例
 
-同一份模型与同一段代码，在 SQLite、MySQL 和 PostgreSQL 上运行：模型见 `schema.orm`，生成的客户端见 `client.ts`，演示脚本见 `demo.ts`。
+同一份模型与同一段代码，在 MySQL 和 PostgreSQL 上运行：模型见 `schema.orm`，生成的客户端见 `client.ts`，演示脚本见 `demo.ts`。
 
 ```sh
 bun install
 bun run build
-bun run example sqlite
 
 docker compose -f examples/compose.yaml up -d --wait
 bun run example mysql

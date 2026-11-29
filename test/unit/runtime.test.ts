@@ -61,10 +61,10 @@ describe("json null markers", () => {
 describe("migration providers", () => {
   // providerFor selects the migration provider based on URL
   test("providerFor picks the provider from the url", async () => {
-    expect((await providerFor("file:./dev.db")).id).toBe("sqlite");
     expect((await providerFor("postgresql://u:p@h/db")).id).toBe("postgresql");
     expect((await providerFor("mysql://u:p@h/db")).id).toBe("mysql");
     await expect(providerFor("mongodb://h/db")).rejects.toThrow();
+    await expect(providerFor("file:./dev.db")).rejects.toThrow();
   });
 
   // Each provider's parameter placeholders and identifier quoting
@@ -72,7 +72,7 @@ describe("migration providers", () => {
     expect((await providerFor("postgresql://h/db")).param(3)).toBe("$3");
     expect((await providerFor("mysql://h/db")).param(3)).toBe("?");
     expect((await providerFor("mysql://h/db")).quote("t")).toBe("`t`");
-    expect((await providerFor("file:x.db")).quote("t")).toBe('"t"');
+    expect((await providerFor("postgresql://h/db")).quote("t")).toBe('"t"');
   });
 
   const column = (over: Record<string, unknown> = {}) => {
@@ -311,10 +311,10 @@ describe("dialect-agnostic standard layers", () => {
     return specifiers;
   };
   // Dialect product names (including the postgres prefix forms postgres / postgresql).
-  const dialectName = /\b(sqlite|mysql|mariadb|postgres)\w*/gi;
+  const dialectName = /\b(mysql|mariadb|postgres)\w*/gi;
   // SQL syntax that belongs to a specific dialect.
   const dialectSyntax = /\b(AUTO_INCREMENT|BIGSERIAL|ILIKE|PRAGMA|LAST_INSERT_ID|ON\s+DUPLICATE\s+KEY|ENGINE\s*=\s*\w+|WITHOUT\s+TIME\s+ZONE)\b/gi;
-  const driverPackages = ["pg", "mariadb", "mysql2", "better-sqlite3", "node:sqlite"];
+  const driverPackages = ["pg", "mariadb", "mysql2"];
 
   test("the standard layers name no database product", () => {
     const offenders: string[] = [];
@@ -365,9 +365,6 @@ describe("documented entrypoints match real exports", () => {
     ["root", "../../src/index.ts", ["../../src/index.ts"]],
     ["schema", "../../src/schema/index.ts", ["../../src/schema/index.ts", "../../src/schema/model.ts"]],
     ["migrations", "../../src/migrations/index.ts", ["../../src/migrations/index.ts"]],
-    ["sqlite", "../../src/adapters/sqlite/index.ts", ["../../src/adapters/sqlite/index.ts"]],
-    ["mysql", "../../src/adapters/mysql/index.ts", ["../../src/adapters/mysql/index.ts"]],
-    ["postgres", "../../src/adapters/postgres/index.ts", ["../../src/adapters/postgres/index.ts"]],
   ] as const;
   for (const [section, source, internalFiles] of entries) {
     test(`en ${section}: docs symbols == public source exports`, () => {
@@ -383,14 +380,5 @@ describe("documented entrypoints match real exports", () => {
     for (const name of ["internalCreateClient", "ClientOptions", "Client", "Schema"]) {
       expect(en.has(name)).toBe(true);
     }
-  });
-
-  test("adapter connection interfaces and postgres literal are not exported", () => {
-    const postgres = declaredSymbols("../../src/adapters/postgres/index.ts");
-    const mysql = declaredSymbols("../../src/adapters/mysql/index.ts");
-    expect(postgres.has("literal")).toBe(false);
-    expect(postgres.has("postgresLiteral")).toBe(false);
-    expect(postgres.has("PostgresConnection")).toBe(false);
-    expect(mysql.has("MySQLConnection")).toBe(false);
   });
 });

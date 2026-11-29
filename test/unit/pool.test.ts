@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { defaultPoolSize } from "../../src/shared/index.js";
 import { mariadbPool } from "../../src/adapters/mysql/driver.js";
 import { postgresPool } from "../../src/adapters/postgres/driver.js";
-import { sqlite } from "../../src/adapters/sqlite/index.js";
 
 const mysqlURL = (query = "") => {
   return new URL(`mysql://u:p@localhost/app${query}`);
@@ -66,15 +65,5 @@ describe("postgresPool", () => {
     expect(() => {
       return postgresPool(postgresURL("?max=2&min=3"));
     }).toThrow(expect.objectContaining({ code: "VALIDATION" }));
-  });
-});
-
-describe("SQLite", () => {
-  test("rejects pool options because it has one connection", async () => {
-    await expect(
-      Promise.resolve().then(() => {
-        return sqlite({ connection: "file::memory:", pool: { max: 4 } } as any).connect();
-      }),
-    ).rejects.toMatchObject({ code: "VALIDATION" });
   });
 });

@@ -9,7 +9,7 @@ description: 用 $extend 扩展客户端：在现有客户端之上叠加虚拟�
 ## 扩展客户端
 
 ```ts
-const db = createClient({ connection: "file:./app.sqlite" });
+const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" });
 
 const extended = db.$extend({
   virtuals: {
@@ -37,7 +37,7 @@ rows[0].displayName; // 在客户端上计算
 `omit` 适合密码哈希这类默认不应返回的字段。它作用于所有返回记录的方法和嵌套关系；用查询中的 `select` 或 `omit: { 字段: false }` 可以取回。过滤、排序和唯一查找不受影响：
 
 ```ts
-const db = createClient({ connection: "file:./app.sqlite" }).$extend({
+const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" }).$extend({
   omit: { user: { name: true } },
 });
 await db.user.findUnique({ where: { id: 1 } }); // 不含 name

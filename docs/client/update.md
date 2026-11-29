@@ -34,7 +34,7 @@ const user = await db.user.upsert({
 | Single native statement            | Only scalar fields are written; the unique key value in `create` equals the one in `where`; the model has no soft delete and no foreign key check against a soft-deleted model. On MySQL it additionally requires that the inserted record can only conflict on the unique key named by `where`, and that `update` leaves that key unchanged |
 | Read-then-write in one transaction | All other cases, including nested writes and soft-deleted models                                                                                                                                                                                                                                                                             |
 
-The native statement is `ON CONFLICT DO UPDATE` on SQLite and PostgreSQL (conflict target limited to the unique constraint named by `where`, so other unique conflicts still error), and `ON DUPLICATE KEY UPDATE` on MySQL, which fires on any unique key conflict. An upsert never restores a soft-deleted record: the unique key is still occupied, so it fails like any other write to a deleted record.
+The native statement is `ON CONFLICT DO UPDATE` on PostgreSQL (conflict target limited to the unique constraint named by `where`, so other unique conflicts still error), and `ON DUPLICATE KEY UPDATE` on MySQL, which fires on any unique key conflict. An upsert never restores a soft-deleted record: the unique key is still occupied, so it fails like any other write to a deleted record.
 
 ::: warning Concurrent creates
 The native statement is concurrency-safe by database guarantee. The read-then-write path may hit unique or transaction conflicts on the first concurrent create; the ORM does not retry automatically, and callers can retry the whole transaction.
@@ -60,7 +60,7 @@ await db.post.updateMany({
 | `increment`, `decrement`, `multiply`, `divide` | `int`, `bigint`, `number`, `decimal` |
 
 - One operation per field, divisor nonzero; `int` operands must be safe integers, `bigint` accepts `bigint`, an integer string, or a safe integer, and integer division truncates toward zero.
-- `decimal` operands may be a numeric string or a number; arithmetic runs in the database (SQLite does not guarantee exact decimal arithmetic).
+- `decimal` operands may be a numeric string or a number; arithmetic runs in the database.
 - `NULL` involved in an operation yields `NULL`; an `int` result beyond the JavaScript safe-integer range raises `NUMERIC_OVERFLOW` and rolls back the whole operation.
 
 ## updateMany
@@ -92,9 +92,9 @@ const updated = await db.post.updateManyAndReturn({
 
 ## Database Differences
 
-| Capability            | SQLite      | PostgreSQL  | MySQL / MariaDB                                                                  |
-| --------------------- | ----------- | ----------- | -------------------------------------------------------------------------------- |
-| `updateManyAndReturn` | `RETURNING` | `RETURNING` | Select matching primary keys in a transaction, then update and read back per row |
+| Capability            | PostgreSQL  | MySQL / MariaDB                                                                  |
+| --------------------- | ----------- | -------------------------------------------------------------------------------- |
+| `updateManyAndReturn` | `RETURNING` | Select matching primary keys in a transaction, then update and read back per row |
 
 ## Next Steps
 

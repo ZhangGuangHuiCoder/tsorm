@@ -121,6 +121,5 @@ DATABASE_URL=postgresql://user:pass@host:5432/app tsorm diff --from empty
 
 ## 下一步
 
-- [SQLite](./sqlite.md)：单连接适配器
 - [MySQL / MariaDB](./mysql.md)：通过主键回读结果的连接池适配器
 - [版本化迁移](../migrations.md)：schema 对比与影子库

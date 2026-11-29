@@ -4,7 +4,6 @@ import { mysqlConnection } from "../../src/adapters/mysql/driver.js";
 import { internalCreateClient, sql } from "../../src/index.js";
 import { mysql } from "../../src/adapters/mysql/index.js";
 import { postgres } from "../../src/adapters/postgres/index.js";
-import { sqlite } from "../../src/adapters/sqlite/index.js";
 import { createClient } from "../../src/core/client.js";
 import { initialized, sandbox, targets } from "../helpers/databases.js";
 import { parseSchema } from "../../src/schema/index.js";
@@ -41,16 +40,15 @@ test("timezone keeps its sign whether or not the plus is percent-encoded", () =>
   expect(timezone("mysql://u:p@localhost/app?timezone=-05:00")).toBe("-05:00");
   expect(timezone("mysql://u:p@localhost/app?timezone=Asia/Shanghai")).toBe("Asia/Shanghai");
 });
-test("only the three documented URL families are accepted", async () => {
+test("only the two documented URL families are accepted", async () => {
   const { adapterFor } = await import("../../src/adapters/registry.js");
   expect(adapterFor("postgresql://u:p@localhost:5432/app?schema=sample").name).toBe("postgres");
   expect(adapterFor("mysql://u:p@localhost:3306/app").name).toBe("mysql");
   expect(adapterFor("mariadb://u:p@localhost:3306/app").name).toBe("mysql");
-  expect(adapterFor("file:./dev.db").name).toBe("sqlite");
-  for (const url of ["postgres://u:p@localhost/app", "jdbc:postgresql://u:p@localhost/app", "./dev.db", "mongodb://localhost/app"]) {
+  for (const url of ["file:./dev.db", "postgres://u:p@localhost/app", "jdbc:postgresql://u:p@localhost/app", "./dev.db", "mongodb://localhost/app"]) {
     expect(() => {
       return adapterFor(url);
-    }).toThrow("Use a file:, postgresql:// or mysql:// url");
+    }).toThrow("Use a postgresql:// or mysql:// url");
   }
 });
 test("connection URL rejects invalid percent-encoding with a VALIDATION error", () => {
@@ -64,7 +62,7 @@ test("server adapters reject connection objects before connecting", async () => 
   for (const factory of [mysql, postgres]) {
     await expect(
       Promise.resolve().then(() => {
-        return factory({ connection: {} as any }).connect();
+        return factory("").connect();
       }),
     ).rejects.toMatchObject({ code: "VALIDATION" });
   }
@@ -73,19 +71,26 @@ test("postgres reads the target schema from the URL", async () => {
   for (const schema of ["pg_catalog", "information_schema", ""]) {
     await expect(
       Promise.resolve().then(() => {
-        return postgres({ connection: `postgresql://u:p@localhost/app?schema=${schema}` }).connect();
+        return postgres(`postgresql://u:p@localhost/app?schema=${schema}`).connect();
       }),
     ).rejects.toMatchObject({ code: "VALIDATION" });
   }
 });
-test("internalCreateClient builds the client from the connection URL", async () => {
-  const db = internalCreateClient(schema, { connection: "file::memory:" });
-  try {
-    expect(await db.$executeRaw(sql`CREATE TABLE item (id INTEGER PRIMARY KEY)`)).toBe(0);
-  } finally {
-    await db.$close();
-  }
-});
+for (const target of targets) {
+  test(`internalCreateClient builds the client from the connection URL [${target}]`, async () => {
+    const box = await sandbox(target);
+    try {
+      const db = internalCreateClient(schema, { connection: box.url });
+      try {
+        expect(await db.$executeRaw(sql`CREATE TABLE item (id INTEGER PRIMARY KEY)`)).toBe(0);
+      } finally {
+        await db.$close();
+      }
+    } finally {
+      await box.dispose();
+    }
+  });
+}
 test("internalCreateClient rejects a missing or unsupported connection URL synchronously", () => {
   const attempts = [() => internalCreateClient(schema, {} as any), () => internalCreateClient(schema, { connection: "" }), () => internalCreateClient(schema, { connection: "redis://localhost/app" })];
   for (const attempt of attempts) {
@@ -94,21 +99,14 @@ test("internalCreateClient rejects a missing or unsupported connection URL synch
 });
 test("server adapters reject invalid pool parameters before allocating pools", async () => {
   const attempts = [
-    () => mysql({ connection: "mysql://u:p@localhost/app?connectionLimit=0" }).connect(),
-    () => mysql({ connection: "mysql://u:p@localhost/app?connectionLimit=2&minimumIdle=3" }).connect(),
-    () => postgres({ connection: "postgresql://u:p@localhost/app?max=0" }).connect(),
-    () => postgres({ connection: "postgresql://u:p@localhost/app?connectionTimeoutMillis=0" }).connect(),
+    () => mysql("mysql://u:p@localhost/app?connectionLimit=0").connect(),
+    () => mysql("mysql://u:p@localhost/app?connectionLimit=2&minimumIdle=3").connect(),
+    () => postgres("postgresql://u:p@localhost/app?max=0").connect(),
+    () => postgres("postgresql://u:p@localhost/app?connectionTimeoutMillis=0").connect(),
   ];
   for (const attempt of attempts) {
     await expect(Promise.resolve().then(attempt)).rejects.toMatchObject({ code: "VALIDATION" });
   }
-});
-test("SQLite accepts file URLs and rejects legacy filename options", async () => {
-  for (const attempt of [() => sqlite({ filename: ":memory:" } as any).connect(), () => sqlite({ connection: {} as any }).connect()]) {
-    await expect(Promise.resolve().then(attempt)).rejects.toMatchObject({ code: "VALIDATION" });
-  }
-  const runtime = await initialized(sqlite({ connection: "file::memory:" }), schema).connect();
-  await runtime.close();
 });
 // Driver options are fixed by the adapter: dateStrings=true in the URL does not turn datetime fields into plain text; both read and write sides are Date.
 for (const target of targets.filter((item) => {
@@ -118,7 +116,7 @@ for (const target of targets.filter((item) => {
     const box = await sandbox(target);
     const eventSchema = parseSchema("model Event { id: int @id @auto at: datetime }");
     const db: any = createClient(eventSchema, {
-      adapter: initialized(mysql({ connection: box.url + "&dateStrings=true" }), eventSchema),
+      adapter: initialized(mysql(box.url + "&dateStrings=true"), eventSchema),
     });
     try {
       const at = new Date("2026-01-02T03:04:05.678Z");

@@ -3,7 +3,7 @@
 ## Layout
 
 - `unit/`: no database connections, no subprocess spawned.
-- `integration/`: at least one real database (including SQLite in-memory or temp file); use `eachDatabase` to cover the target matrix.
+- `integration/`: at least one real server database; use `eachDatabase` to cover the target matrix.
 - `system/`: cross-process CLI invocation.
 - `types/`: compile-time type fixtures, checked by `tsc -p tsconfig.types.json`; `unit/types.test.ts` inspects hover text.
 - `bench/`: manual micro-benchmarks, not included in `bun test`; run directly with `bun test/bench/bench.ts`.
@@ -13,8 +13,8 @@ New cases belong in the directory matching the highest-level boundary they actua
 
 ## Running
 
-- `bun test`: runs unit / integration / system; SQLite always executes, other databases auto-join when reachable.
-- `TEST_DATABASES=sqlite,postgres bun test ...`: explicit target whitelist; listed DBs that fail to connect cause the test run to fail instead of being skipped.
+- `bun test`: runs unit / integration / system; server databases auto-join when reachable (`bun run test` starts them first).
+- `TEST_DATABASES=postgres,mysql bun test ...`: explicit target whitelist; listed DBs that fail to connect cause the test run to fail instead of being skipped.
 - `bun run test`: starts `examples/compose.yaml` databases first, then runs the full suite; prints container logs on failure.
 - `fixtures/client.ts` is generated from `fixtures/schema.orm` via `bun run build` — do not edit by hand.
 

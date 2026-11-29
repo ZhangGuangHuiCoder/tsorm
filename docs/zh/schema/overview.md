@@ -44,7 +44,7 @@ model Token {
 | `json<T>`              | 类型化 JSON，见[类型化 JSON](./json.md)                                                    |
 | `bytes`                | 二进制数据，读写为 `Uint8Array`                                                            |
 
-字段名后加 `?` 表示可空；未显式声明默认值时默认为 `NULL`。各类型对应的物理类型见[类型映射](../databases/overview.md#类型映射)。写入值超出显式声明的位数或小数位时报 `VALIDATION`；省略 `(p, s)` 时只受数据库限制（MySQL 使用 `DECIMAL(65,30)`，SQLite 的 NUMERIC 亲和性不保证精确小数）。
+字段名后加 `?` 表示可空；未显式声明默认值时默认为 `NULL`。各类型对应的物理类型见[类型映射](../databases/overview.md#类型映射)。写入值超出显式声明的位数或小数位时报 `VALIDATION`；省略 `(p, s)` 时只受数据库限制（MySQL 使用 `DECIMAL(65,30)`）。
 
 ### 为什么 `string` 默认是 191
 

@@ -4,20 +4,22 @@ description: 用 migrate、deploy、resolve、diff 和 push 管理数据库结�
 
 # 版本化迁移
 
-支持 SQLite、MySQL / MariaDB 和 PostgreSQL；迁移是纯 SQL 文件。开发阶段会检测手改过的数据库，迁移失败会阻止后续部署。所有标志见 [CLI 选项](../reference/cli/options.md)。
+支持 MySQL / MariaDB 和 PostgreSQL；迁移是纯 SQL 文件。开发阶段会检测手改过的数据库，迁移失败会阻止后续部署。所有标志见 [CLI 选项](../reference/cli/options.md)。
 
 ## 快速开始
 
-无需配置，默认使用当前目录的 `schema.orm` 和 SQLite 数据库 `dev.db`：
+把 `DATABASE_URL` 指向目标数据库，`schema.orm` 为默认模型文件：
 
 ```bash
+export DATABASE_URL=postgresql://postgres:test_password@127.0.0.1:5432/app
+
 tsorm migrate          # 开发：生成并应用迁移
 tsorm deploy           # 上线：应用待执行的迁移
 ```
 
 ## 默认值
 
-默认使用 `schema.orm`、`file:./dev.db` 和 schema 文件旁的 `migrations/` 目录。用 `DATABASE_URL` 和 `--schema` 覆盖，见[选项与行为](../reference/cli/options.md)。
+默认使用 `DATABASE_URL`、`schema.orm` 和 schema 文件旁的 `migrations/` 目录。用 `--schema` 覆盖模型文件位置，见[选项与行为](../reference/cli/options.md)。
 
 ## migrate
 
@@ -67,11 +69,10 @@ tsorm deploy           # 应用待执行的迁移
 
 `--rolled-back` 不会撤销 DDL；`--applied` 不会校验结构是否与 SQL 一致。
 
-| 数据库          | 失败边界                                                                 |
-| --------------- | ------------------------------------------------------------------------ |
-| SQLite          | 执行器将每个迁移包在事务内，提交前检查外键；脚本应把事务控制交给执行器。 |
-| PostgreSQL      | 整个脚本作为一次多语句查询发送；脚本未自行引入事务边界时使用隐式事务。   |
-| MySQL / MariaDB | DDL 隐式提交，失败前的变更可能保留，需检查后手动补完或撤销。             |
+| 数据库          | 失败边界                                                               |
+| --------------- | ---------------------------------------------------------------------- |
+| PostgreSQL      | 整个脚本作为一次多语句查询发送；脚本未自行引入事务边界时使用隐式事务。 |
+| MySQL / MariaDB | DDL 隐式提交，失败前的变更可能保留，需检查后手动补完或撤销。           |
 
 工具不会还原任何数据库快照；部署前请自行备份，并审查手写的 SQL。
 
@@ -159,7 +160,6 @@ migrations/
 
 | 数据库     | 默认行为                                                | 权限要求              |
 | ---------- | ------------------------------------------------------- | --------------------- |
-| SQLite     | 使用内存数据库                                          | 无                    |
 | PostgreSQL | 在同一服务器上创建 `tsorm_shadow_db_<随机值>`，用完删除 | `CREATEDB` 或超级用户 |
 | MySQL      | 同上                                                    | 建库和删库权限        |
 
@@ -168,7 +168,6 @@ migrations/
 ## 设计说明
 
 - **目标 schema**：模型的 DDL 实际在影子库中执行并读回，比较结果由数据库自身归一化。
-- **SQLite 事务**：每个迁移在一个事务内执行，脚本里不能再用 `BEGIN`/`COMMIT`；重建表时保留 `AUTOINCREMENT` 高水位。
 
 ## 程序 API
 

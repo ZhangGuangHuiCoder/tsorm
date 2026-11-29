@@ -54,7 +54,7 @@ await db.$transaction(async (tx) => {
 Template interpolations bind data values. Use static SQL for table and column names.
 :::
 
-- **Identifiers**: quoting is written by the caller in the database's dialect. SQLite and PostgreSQL use double quotes, MySQL uses backticks.
+- **Identifiers**: quoting is written by the caller in the database's dialect. PostgreSQL uses double quotes, MySQL uses backticks.
 - **Result types**: records are not decoded through the model, and declared types are not validated at runtime. Adapters normalize bigint values to strings; `datetime`, JSON, and similar values follow the adapter's parsing settings.
 - **`Date` parameters**: encoded as instants, see [Date & Timezone](./datetime.md).
 - **Write guards and soft delete**: raw SQL bypasses model visibility, non-empty `where` checks, and `maxAffected`; provide and validate the intended conditions yourself.

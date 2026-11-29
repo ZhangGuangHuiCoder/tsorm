@@ -22,7 +22,7 @@ export const postgresLiteral = (v: any) => {
  * node-postgres 连接池参数，名称与驱动完全一致；时间单位为毫秒。
  * node-postgres pool parameters, named exactly as the driver names them; times are milliseconds.
  */
-export interface PostgresPoolSizing {
+interface PostgresPoolSizing {
   max?: number;
   min?: number;
   connectionTimeoutMillis?: number;

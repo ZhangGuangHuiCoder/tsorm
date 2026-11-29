@@ -2,12 +2,12 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
-import { generateClient, internalIgnoredTable, parseSchema, schemaErrors, SchemaError, internalTableName, type Schema } from "../../src/schema/index.js";
+import { generateClient, parseSchema, schemaErrors, SchemaError, type Schema } from "../../src/schema/index.js";
+import { internalIgnoredTable, internalTableName } from "../../src/schema/model.js";
 import { encode } from "../../src/shared/index.js";
 import { OrmError } from "../../src/index.js";
 import { mysqlSchemaSQL } from "../../src/adapters/mysql/index.js";
 import { postgresSchemaSQL } from "../../src/adapters/postgres/index.js";
-import { sqliteSchemaSQL } from "../../src/adapters/sqlite/index.js";
 
 const fixture = new URL("../fixtures/", import.meta.url);
 const read = (name: string) => {
@@ -25,10 +25,7 @@ function parseError(text: string): SchemaError {
   throw new Error("Expected a SchemaError");
 }
 
-const ddl = (schema: Schema, dialect: "sqlite" | "postgres" | "mysql") => {
-  if (dialect === "sqlite") {
-    return sqliteSchemaSQL(schema).join("\n");
-  }
+const ddl = (schema: Schema, dialect: "postgres" | "mysql") => {
   if (dialect === "postgres") {
     return postgresSchemaSQL(schema).join("\n");
   }
@@ -213,7 +210,7 @@ describe("prefix", () => {
   });
 
   // Table names, index names and foreign key references in DDL all carry the prefix
-  test.each(["sqlite", "postgres", "mysql"] as const)("%s DDL uses prefixed tables and index names", (dialect) => {
+  test.each(["postgres", "mysql"] as const)("%s DDL uses prefixed tables and index names", (dialect) => {
     const prefixed = ddl(parseSchema(source), dialect);
     const plain = ddl(parseSchema(source.replace('prefix "app_"\n', "")), dialect);
     expect(prefixed).toMatch(/CREATE TABLE ["`]app_User["`]/);
@@ -341,18 +338,6 @@ describe("generateClient", () => {
 describe("schema DDL", () => {
   const schema = parseSchema(read("schema.orm"));
 
-  // SQLite DDL
-  test("SQLite DDL", () => {
-    const sql = sqliteSchemaSQL(schema).join("\n");
-    expect(sql).toContain('CREATE TABLE "app_User"');
-    expect(sql).toContain('CREATE TABLE "app_products"');
-    expect(sql).toContain('"product_sku"');
-    expect(sql).toContain('"app__Post_tags"');
-    expect(sql).toMatch(/json_valid/);
-    expect(sql).toMatch(/ON DELETE CASCADE/i);
-    expect(sql).toMatch(/ON DELETE SET NULL/i);
-  });
-
   // PostgreSQL DDL
   test("PostgreSQL DDL", () => {
     const sql = postgresSchemaSQL(schema).join("\n");
@@ -381,19 +366,14 @@ describe("schema DDL", () => {
 
   // Polymorphic columns are plain columns: no foreign key constraint in DDL
   test("polymorphic tables get no foreign keys", () => {
-    const sql = ddl(schema, "sqlite");
+    const sql = ddl(schema, "postgres");
     const attachment = sql.slice(sql.indexOf('CREATE TABLE "app_Attachment"'), sql.indexOf('CREATE TABLE "app_Note"'));
     expect(attachment).toContain('"ownerType"');
     expect(attachment).not.toMatch(/REFERENCES/i);
   });
 
-  // Relation column indexes are decoupled from foreign key constraints: foreign key and polymorphic ID columns are indexed in all three databases
+  // Relation column indexes are decoupled from foreign key constraints: foreign key and polymorphic ID columns are indexed in all databases
   test("relation columns are indexed in every dialect", () => {
-    const sqlite = ddl(schema, "sqlite");
-    expect(sqlite).toContain('CREATE INDEX "app_Post_authorId_rel_idx" ON "app_Post" ("authorId")');
-    expect(sqlite).toContain('CREATE INDEX "app_Attachment_ownerId_rel_idx" ON "app_Attachment" ("ownerId")');
-    expect(sqlite).toContain('CREATE INDEX "app_Note_holderId_rel_idx" ON "app_Note" ("holderId")');
-    expect(sqlite).toContain('CREATE INDEX "app__Post_tags_rel_idx" ON "app__Post_tags" ("targetId")');
     const postgres = ddl(schema, "postgres");
     expect(postgres).toMatch(/CREATE INDEX "orm_\w+" ON "app_Post" \("authorId"\)/);
     expect(postgres).toMatch(/CREATE INDEX "orm_\w+" ON "app_Attachment" \("ownerId"\)/);
@@ -408,7 +388,8 @@ describe("schema DDL", () => {
 
   // Unique columns already have a unique index, no duplicate relation column index is built
   test("unique relation columns are not indexed twice", () => {
-    expect(ddl(schema, "sqlite")).not.toContain("app_Profile_userId_rel_idx");
+    const postgres = ddl(schema, "postgres");
+    expect(postgres.match(/CREATE INDEX[^;]*ON "app_Profile"/g) ?? []).toHaveLength(0);
   });
 });
 
@@ -421,9 +402,6 @@ describe("text scalar", () => {
     expect(column.maxLength).toBeUndefined();
     expect(ddl(schema, "mysql")).toContain("`body` LONGTEXT");
     expect(ddl(schema, "postgres")).toContain('"body" TEXT');
-    const sqlite = ddl(schema, "sqlite");
-    expect(sqlite).toContain('"body" TEXT');
-    expect(sqlite).not.toContain('CHECK (length("body")');
   });
 
   test("text rejects a length, keys and indexes", () => {
@@ -584,18 +562,6 @@ model Item {
   optional?: datetime
 }`);
 
-  test("SQLite uses TEXT for local datetimes and INTEGER for timestamps", () => {
-    const sql = ddl(schema, "sqlite");
-    expect(sql).toContain('"at" TEXT NOT NULL');
-    expect(sql).toContain('"ts" INTEGER NOT NULL');
-    expect(sql).toContain('"optional" TEXT DEFAULT NULL');
-    // TEXT columns store UTC ISO timestamps.
-    expect(sql).toContain("strftime('%Y-%m-%dT%H:%M:%fZ','now')");
-    expect(sql).toContain("unixepoch('subsec')*1000");
-    // @updatedAt is applied by the client and must not add a database default.
-    expect(sql).toContain('"updated" TEXT NOT NULL,');
-  });
-
   test("PostgreSQL uses TIMESTAMPTZ and BIGINT storage", () => {
     const sql = ddl(schema, "postgres");
     expect(sql).toContain('"at" TIMESTAMP(3) WITH TIME ZONE NOT NULL');
@@ -711,12 +677,6 @@ model Note {
     expect(sql).toContain(`COMMENT ON COLUMN "Note"."title" IS '标题'`);
   });
 
-  test("SQLite ignores comments", () => {
-    const sql = sqliteSchemaSQL(schema).join("\n");
-    expect(sql).not.toContain("主键");
-    expect(sql).not.toContain("笔记表");
-  });
-
   test("joins consecutive comment lines and skips block or detached comments", () => {
     const s = parseSchema(`// 第一行
 // 第二行
@@ -742,5 +702,45 @@ model B { id: int @id }`);
   test("rejects oversized comments", () => {
     expect(schemaErrors(`model A { id: int @id // ${"x".repeat(1025)}\n}`)[0].message).toContain("1024");
     expect(schemaErrors(`// ${"x".repeat(1025)}\nmodel A { id: int @id }`)[0].message).toContain("1024");
+  });
+});
+
+describe("offline regressions", () => {
+  // Composite primary keys: generated update types exclude every primary key component
+  test("generated update types exclude every primary key component", () => {
+    const source = generateClient(parseSchema("model Member {\n team: string\n email: string\n level: int = 1\n @@id(team, email)\n}"));
+    const update = source.split("export type MemberScalarUpdate = ")[1].split("\n")[0];
+    expect(update).not.toContain('"team"');
+    expect(update).not.toContain('"email"');
+    expect(update).toContain('"level"');
+  });
+
+  test("relations bound to primary key components are excluded from update input", () => {
+    const linked = parseSchema("model Team {\n id: int @id @auto\n}\nmodel Member {\n team: Team\n email: string\n level: int = 1\n @@id(team, email)\n}");
+    const update = generateClient(linked).split("export type MemberUpdate = ")[1].split("\n")[0];
+    expect(update).not.toContain('"team"');
+  });
+
+  test("decimal foreign keys preserve precision and reject incompatible explicit columns", () => {
+    const schema = parseSchema("model Parent { id: decimal(5, 2) @id } model Child { id: int @id parent: Parent }");
+    expect(schema.tables.Child.columns.parentId.precision).toBe(5);
+    expect(schema.tables.Child.columns.parentId.scale).toBe(2);
+    expect(() => {
+      return parseSchema("model Parent { id: decimal(5, 2) @id } model Child { id: int @id parentId: decimal(7, 3) parent: Parent @relation(field: parentId) }");
+    }).toThrow();
+  });
+
+  for (const name of ["Partial", "Pick", "Omit", "Required", "Exclude", "PropertyKey", "Uint8Array"]) {
+    test(`JSON type ${name} cannot shadow generated client dependencies`, () => {
+      expect(() => {
+        return parseSchema(`type ${name} = string model Item { id: int @id }`);
+      }).toThrow();
+    });
+  }
+
+  test("model names cannot produce duplicate generated aliases", () => {
+    expect(() => {
+      return parseSchema("model Item { id: int @id } model ItemScalar { id: int @id }");
+    }).toThrow();
   });
 });

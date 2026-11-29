@@ -16,4 +16,3 @@ export type { Prompter, CommandOptions, MigrateResult, StatusResult, DiffSource,
 
 // ─── 结构差异与提供者类型 ──────────────────────────────────────────────────
 export type { SchemaDiff } from "./diff.js";
-export type { MigrationProvider } from "./provider.js";

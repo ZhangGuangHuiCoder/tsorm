@@ -29,7 +29,7 @@ export const hashedName = (...parts: string[]) => {
  * 迁移历史表所需的列类型；只有这些类型因数据库提供方而异。
  * Column types the migration history table needs; only these differ between providers.
  */
-export interface HistoryTypes {
+interface HistoryTypes {
   /**
    * 主键列类型，例如 `VARCHAR(36)` 或 `TEXT`。
    * Primary key column type, e.g. `VARCHAR(36)` or `TEXT`.

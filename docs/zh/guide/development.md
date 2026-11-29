@@ -4,7 +4,7 @@ description: 开发环境、构建与回归命令、数据库选择和文档规�
 
 # 开发与验证
 
-要求 Node.js 22.15+。脚本、测试、示例与扩展打包使用 Bun；服务端数据库测试需要专用数据库服务。
+CLI 与运行时要求 Node.js 20.0+。脚本、测试、示例与扩展打包使用 Bun；服务端数据库测试需要专用数据库服务。
 
 ## 测试范围
 
@@ -42,12 +42,12 @@ bun test/bench/bench-datetime.ts   # 100 万个 datetime 值，默认 1 轮
 bun test/bench/bench-datetime.ts 3 # 跑 3 轮
 ```
 
-`bench.ts` 还包含 `bigintsAsText`（含/不含 bigint）与 `encodeJson` 的 JSON 校验微基准。参考阈值：SQLite 整行解码 < 500 ns/行、`bigintsAsText` < 80 ns/行、ISO `storedInstant` < 45 ns/值——是测量目标而非断言，未达标时记录真实数字并说明原因。
+`bench.ts` 还包含 `bigintsAsText`（含/不含 bigint）与 `encodeJson` 的 JSON 校验微基准。参考阈值：整行解码 < 500 ns/行、`bigintsAsText` < 80 ns/行、ISO `storedInstant` < 45 ns/值——是测量目标而非断言，未达标时记录真实数字并说明原因。
 
 [客户端 API](../reference/client-api.md) 的入口符号表由测试与实际导出对拍（`@internal` helper 除外）。修改任何 `export` 后运行：
 
 ```bash
-TEST_DATABASES=sqlite bun test test/unit/runtime.test.ts
+bun test test/unit/runtime.test.ts
 ```
 
 ## 发布
@@ -68,17 +68,15 @@ bun run test
 # 透传测试路径与 Bun test 参数。
 bun run test test/unit/schema.test.ts --timeout 10000
 
-# 不依赖外部数据库服务。
-TEST_DATABASES=sqlite bun test
+# 只运行单测与离线用例；矩阵与服务端流程需要可达的数据库。
+TEST_DATABASES=postgres bun test
 
 # 要求列出的服务均可用；指定目标不可达时失败。
-TEST_DATABASES=sqlite,mysql,mariadb,postgres bun test
+TEST_DATABASES=postgres,mysql,mariadb bun test
 
-# 执行指定的 SQLite 回归用例。
-TEST_DATABASES=sqlite bun test ./test/integration/sqlite-regressions.test.ts
 ```
 
-`bun test` 发现 `test/` 与 `extensions/test/` 下的测试；`bun run test` 额外启动 `examples/compose.yaml`，需要 Docker。未设置 `TEST_DATABASES` 时包含 SQLite 并探测已配置的服务端数据库，显式列表只选择列出的目标；仅运行 SQLite 不能验证服务端特有行为。
+`bun test` 发现 `test/` 与 `extensions/test/` 下的测试；`bun run test` 额外启动 `examples/compose.yaml`，需要 Docker。未设置 `TEST_DATABASES` 时自动探测已配置的服务端数据库并纳入可达目标；显式列表只选择列出的目标，列出的目标不可达时测试直接失败。
 
 | 数据库     | 连接环境变量                                               | 默认测试端口 |
 | ---------- | ---------------------------------------------------------- | ------------ |

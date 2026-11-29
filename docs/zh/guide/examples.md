@@ -1,10 +1,10 @@
 ---
-description: 运行仓库内 SQLite、MySQL 和 PostgreSQL 的完整示例项目。
+description: 运行仓库内 MySQL 和 PostgreSQL 的完整示例项目。
 ---
 
 # 完整示例
 
-源码仓库在 `examples/` 中提供完整示例：同一份模型和同一段代码，分别运行在 SQLite、MySQL 和 PostgreSQL 上。
+源码仓库在 `examples/` 中提供完整示例：同一份模型和同一段代码，分别运行在 MySQL 和 PostgreSQL 上。
 
 | 文件           | 内容                                                                 |
 | -------------- | -------------------------------------------------------------------- |
@@ -28,10 +28,6 @@ bun run build
 
 ::: code-group
 
-```bash [SQLite]
-bun run example sqlite
-```
-
 ```bash [MySQL]
 docker compose -f examples/compose.yaml up -d --wait mysql
 bun run example mysql
@@ -46,7 +42,7 @@ bun run example pgsql
 
 ## 配置
 
-连接串内置在 `demo.ts`，默认指向 `compose.yaml` 的本地实例（SQLite 用临时文件），`datetime` 列读回为 `Date` 对象。启动时通过迁移 API 和 `reset`（清空该模型的表）建表，每次运行都从干净状态开始，无需手动准备。退出时只关闭连接。
+连接串内置在 `demo.ts`，默认指向 `compose.yaml` 的本地实例，`datetime` 列读回为 `Date` 对象。启动时通过迁移 API 和 `reset`（清空该模型的表）建表，每次运行都从干净状态开始，无需手动准备。退出时只关闭连接。
 
 ## 阅读顺序
 

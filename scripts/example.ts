@@ -1,6 +1,6 @@
 import { assertBuilt, cli, node } from "./lib.js";
 
-const targets = ["sqlite", "mysql", "pgsql"];
+const targets = ["mysql", "pgsql"];
 
 function isTarget(value: string | undefined): value is string {
   return value !== undefined && targets.includes(value);

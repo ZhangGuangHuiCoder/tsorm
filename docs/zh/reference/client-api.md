@@ -112,12 +112,6 @@ description: 生成的客户端提供的全部方法、参数和返回值。
 | `type JsonInput`          | JSON 列输入类型                                                          |
 | `type JsonShape`          | JSON 结构类型                                                            |
 | `type Schema`             | 解析后的结构定义                                                         |
-| `type Adapter`            | 适配器工厂约定                                                           |
-| `type RuntimeAdapter`     | 已连接适配器的约定                                                       |
-| `type Dialect`            | 查询编译器使用的 SQL 方言约定                                            |
-| `type Session`            | 租用的数据库会话                                                         |
-| `type CompiledSQL`        | 编译后的语句                                                             |
-| `type QueryResult`        | 语句执行结果                                                             |
 | `type Capabilities`       | 各适配器的能力标记                                                       |
 | `type TransactionOptions` | 事务的 `maxWait`、`timeout` 与隔离级别设置                               |
 | `type IsolationLevel`     | 支持的隔离级别                                                           |
@@ -151,53 +145,22 @@ description: 生成的客户端提供的全部方法、参数和返回值。
 
 ### `@ofis/tsorm/migrations`
 
-| 符号                     | 说明                       |
-| ------------------------ | -------------------------- |
-| `migrate`                | 创建并应用迁移             |
-| `deploy`                 | 应用尚未执行的迁移         |
-| `status`                 | 报告已应用与待应用的迁移   |
-| `resolve`                | 将迁移标记为已应用或已回滚 |
-| `diff`                   | 对两个来源做结构差异       |
-| `push`                   | 将结构直接推送到数据库     |
-| `MigrationError`         | 带 `code` 的迁移错误       |
-| `type Prompter`          | 交互步骤的确认回调         |
-| `type CommandOptions`    | 迁移函数共用的选项         |
-| `type MigrateResult`     | `migrate` 的返回值         |
-| `type StatusResult`      | `status` 的返回值          |
-| `type DiffSource`        | `diff` 的来源选择器        |
-| `type DiffResult`        | `diff` 的返回值            |
-| `type SchemaDiff`        | 结构差异描述               |
-| `type MigrationProvider` | 数据库专属的迁移提供者     |
-
-<!-- exports:sqlite -->
-
-### `@ofis/tsorm/adapters/sqlite`
-
-| 符号                 | 说明               |
-| -------------------- | ------------------ |
-| `sqlite`             | 创建 SQLite 适配器 |
-| `sqliteSchemaSQL`    | 生成 SQLite DDL    |
-| `type SQLiteOptions` | SQLite 适配器配置  |
-
-<!-- exports:mysql -->
-
-### `@ofis/tsorm/adapters/mysql`
-
-| 符号                | 说明                      |
-| ------------------- | ------------------------- |
-| `mysql`             | 创建 MySQL/MariaDB 适配器 |
-| `mysqlSchemaSQL`    | 生成 MySQL DDL            |
-| `type MySQLOptions` | MySQL 适配器配置          |
-
-<!-- exports:postgres -->
-
-### `@ofis/tsorm/adapters/postgres`
-
-| 符号                   | 说明                   |
-| ---------------------- | ---------------------- |
-| `postgres`             | 创建 PostgreSQL 适配器 |
-| `postgresSchemaSQL`    | 生成 PostgreSQL DDL    |
-| `type PostgresOptions` | PostgreSQL 适配器配置  |
+| 符号                  | 说明                       |
+| --------------------- | -------------------------- |
+| `migrate`             | 创建并应用迁移             |
+| `deploy`              | 应用尚未执行的迁移         |
+| `status`              | 报告已应用与待应用的迁移   |
+| `resolve`             | 将迁移标记为已应用或已回滚 |
+| `diff`                | 对两个来源做结构差异       |
+| `push`                | 将结构直接推送到数据库     |
+| `MigrationError`      | 带 `code` 的迁移错误       |
+| `type Prompter`       | 交互步骤的确认回调         |
+| `type CommandOptions` | 迁移函数共用的选项         |
+| `type MigrateResult`  | `migrate` 的返回值         |
+| `type StatusResult`   | `status` 的返回值          |
+| `type DiffSource`     | `diff` 的来源选择器        |
+| `type DiffResult`     | `diff` 的返回值            |
+| `type SchemaDiff`     | 结构差异描述               |
 
 <!-- exports:end -->
 

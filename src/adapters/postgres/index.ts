@@ -1,19 +1,48 @@
 import { randomBytes } from "node:crypto";
 import type pg from "pg";
-import { BaseDialect } from "../../core/dialect.js";
-import { createDatabaseFlow, createProvider, pushSection } from "../../core/migration.js";
-import { createAdapter, createPoolRuntime, openRuntime, type ConnectConfig, type PoolHooks } from "../../core/transport.js";
-import { jsonPredicate } from "../../query/json-predicate.js";
-import type { Column, Schema } from "../../schema/model.js";
-import { internalColumnName, internalObjectName, internalTableName, referentialActions } from "../../schema/model.js";
-import { columnChanges, structuralIndexKey, type Connection, type Datasource, type MigrationProvider } from "../../migrations/provider.js";
-import { historyTable, type DbColumn, type DbModel, type DbTable } from "../../migrations/diff.js";
-import type { TableChange } from "../../migrations/diff.js";
-import type { Section } from "../../migrations/provider.js";
-import { MigrationError } from "../../migrations/provider.js";
-import { OrmError, fail, encode as encodeScalar, hashedName, quoteIdentifier as q, historyTableDDL, connectionURL } from "../../shared/index.js";
 import { postgresLiteral, postgresPool } from "./driver.js";
-import type { Adapter, Capabilities, TransactionOptions } from "../../core/adapter.js";
+
+import {
+  BaseDialect,
+  type Adapter,
+  type Capabilities,
+  type TransactionOptions,
+  createDatabaseFlow,
+  createProvider,
+  pushSection,
+  createAdapter,
+  createPoolRuntime,
+  openRuntime,
+  singletonConnect,
+  type ConnectConfig,
+  type PoolHooks,
+  type Column,
+  type Schema,
+  internalColumnName,
+  internalObjectName,
+  internalTableName,
+  referentialActions,
+  MigrationError,
+  columnChanges,
+  structuralIndexKey,
+  type Connection,
+  type Datasource,
+  type MigrationProvider,
+  type Section,
+  historyTable,
+  type DbColumn,
+  type DbModel,
+  type DbTable,
+  type TableChange,
+  jsonPredicate,
+  OrmError,
+  fail,
+  encodeScalar,
+  hashedName,
+  quoteIdentifier as q,
+  historyTableDDL,
+  connectionURL,
+} from "../../shared/adapter-internal.js";
 
 /** A client connection from the pool; internal to the adapter, not part of the package public API. */
 interface PostgresPoolConnection {
@@ -145,7 +174,7 @@ const pgActions: Record<string, string> = {
  * @internal PostgreSQL 方言实现：内部模块，不属于包公开 API。
  * PostgreSQL dialect implementation: internal module, not part of the package public API.
  */
-export class PostgresDialect extends BaseDialect {
+class PostgresDialect extends BaseDialect {
   name = "postgres" as const;
   providerId = "postgresql" as const;
   capabilities: Capabilities = { returning: true, isolationLevels: ["read committed", "repeatable read", "serializable"] };
@@ -731,7 +760,7 @@ export class PostgresDialect extends BaseDialect {
  * @internal 方言单例：内部模块，不属于包公开 API。
  * Dialect singleton: internal module, not part of the package public API.
  */
-export const postgresDialect = new PostgresDialect();
+const postgresDialect = new PostgresDialect();
 
 /**
  * 迁移提供者：core 的标准迁移管线 + 本方言的翻译。
@@ -743,15 +772,6 @@ export const postgresDialect = new PostgresDialect();
  */
 export const postgresProvider: MigrationProvider = createProvider(postgresDialect);
 
-export interface PostgresOptions {
-  /**
-   * PostgreSQL connection URL. Pool sizing uses the pg names directly: `max`, `min`,
-   * `connectionTimeoutMillis` and `idleTimeoutMillis` (milliseconds). The `schema`
-   * query parameter selects the target schema, `public` by default.
-   */
-  connection: string;
-}
-
 /**
  * 为解析后的 schema 生成 PostgreSQL DDL。
  * Emit PostgreSQL DDL for a parsed schema.
@@ -759,6 +779,17 @@ export interface PostgresOptions {
 export function postgresSchemaSQL(schema: Schema): string[] {
   return postgresDialect.schemaDDL(schema);
 }
+
+/**
+ * Create a PostgreSQL adapter. The raw URL is used verbatim as the cache key — callers
+ * passing the same connection string reuse one pool; pool sizing params (`max`, `min`, ...)
+ * are part of the pool's identity, so URLs that differ only in sizing get independent pools.
+ */
+export function postgres(connection: string): Adapter {
+  return createAdapter(postgresDialect, () => connectPostgresSingleton(connection));
+}
+
+const connectPostgresSingleton = singletonConnect((raw) => openRuntime(postgresConnect, raw));
 
 /** Declarative connection differences; the shared `openRuntime` owns the skeleton. */
 const postgresConnect: ConnectConfig = {
@@ -786,14 +817,11 @@ const postgresConnect: ConnectConfig = {
   release: (c: PostgresPoolConnection) => c.release(),
   probe: async (c: PostgresPoolConnection, parsed: { namespace: string }) => {
     const version = await c.query("SELECT current_setting('server_version_num') AS version");
-    if (Number(version.rows[0]?.version) < 140000 || !Number.isFinite(Number(version.rows[0]?.version))) throw new OrmError("UNSUPPORTED_SERVER", "Requires PostgreSQL 14+");
+    const serverVersion = Number(version.rows[0]?.version);
+    if (!Number.isFinite(serverVersion) || serverVersion < 140000) throw new OrmError("UNSUPPORTED_SERVER", "Requires PostgreSQL 14+");
     const found = await c.query("SELECT oid FROM pg_catalog.pg_namespace WHERE nspname = $1", [parsed.namespace]);
     if (!found.rows.length) throw new OrmError("SCHEMA_NOT_FOUND", "Create the PostgreSQL schema before connecting");
   },
   makeRuntime: (pool: PgPool, pgModule: PgModule, parsed: any) => createPoolRuntime(postgresDialect, postgresHooks(pgModule, parsed.connection, parsed.namespace), pool),
   translate: postgresDialect.translate,
 };
-
-export function postgres(options: PostgresOptions): Adapter {
-  return createAdapter(postgresDialect, () => openRuntime(postgresConnect, options?.connection));
-}

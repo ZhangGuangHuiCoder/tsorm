@@ -78,7 +78,7 @@ export async function openRuntime(cfg: ConnectConfig, raw: string | undefined): 
  * 池化连接的标准会话命令。
  * Standard session commands for pooled connections.
  */
-export interface SessionHooks {
+interface SessionHooks {
   /** Executes one statement and returns a standard result. */
   execute(connection: any, sql: string, values: any[]): Promise<QueryResult>;
   /** Begins a transaction, optionally with an isolation level and read-only flag. */
@@ -143,5 +143,66 @@ export function createAdapter(dialect: DialectImplementation, connect: () => Run
     capabilities: dialect.capabilities,
     translate: dialect.translate,
     connect,
+  };
+}
+
+// ─── Process-wide singleton runtime cache ──────────────────────────────────
+
+/**
+ * Singleton cache entry: a RuntimeAdapter plus a refcount. Each consumer that calls
+ * connect() bumps refs; only the last close() actually tears down the pool.
+ */
+interface SingletonCacheEntry {
+  runtime: RuntimeAdapter;
+  refs: number;
+}
+
+/**
+ * One global Map, completely generic — singletonConnect is pure infrastructure and knows
+ * nothing about dialects. URL schemes naturally isolate entries so different adapters
+ * never collide on the same raw string.
+ * 全局单例 Map。singletonConnect 是纯基础设施，完全不了解方言概念；
+ * URL scheme 天然隔离不同条目，同一个 raw connection 字符串不会跨适配器碰撞。
+ */
+const runtimeCache = new Map<string, SingletonCacheEntry>();
+
+/**
+ * Wrap a `(raw) => RuntimeAdapter` connect function with process-wide singleton caching.
+ * Multiple calls with the same raw connection string share one runtime; a refcount protects
+ * the underlying pool from being closed while any consumer still holds it.
+ *
+ * Illegal input never pollutes the cache: if `connect(raw)` throws, the catch path returns
+ * the error without ever storing an entry — the cache only holds successfully-created runtimes.
+ *
+ * 用进程级单例缓存包装 `(raw) => RuntimeAdapter` 的连接函数。
+ * 相同 connection 字符串复用同一个 runtime，引用计数保护 pool 不被某个 consumer 提前关闭。
+ * 非法输入不会污染缓存：connect 抛错时 entry 不会被 set，缓存里只存成功创建的 runtime。
+ */
+export function singletonConnect(connect: (raw: string) => Promise<RuntimeAdapter>): (raw: string) => Promise<RuntimeAdapter> {
+  return async (raw: string) => {
+    const cached = runtimeCache.get(raw);
+    if (cached) {
+      cached.refs += 1;
+      return cached.runtime;
+    }
+    const runtime = await connect(raw);
+    // Only reach here on success; `connect` throwing means no entry is cached.
+    const entry: SingletonCacheEntry = {
+      runtime: {
+        ...runtime,
+        close: async () => {
+          const current = runtimeCache.get(raw);
+          if (!current) return;
+          current.refs -= 1;
+          if (current.refs <= 0) {
+            runtimeCache.delete(raw);
+            await runtime.close();
+          }
+        },
+      },
+      refs: 1,
+    };
+    runtimeCache.set(raw, entry);
+    return entry.runtime;
   };
 }

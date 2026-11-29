@@ -1,19 +1,57 @@
 import { randomBytes } from "node:crypto";
 import type { ConnectionConfig } from "mariadb";
-import { BaseDialect } from "../../core/dialect.js";
-import { createDatabaseFlow, createProvider, pushSection } from "../../core/migration.js";
-import { createAdapter, createPoolRuntime, openRuntime, type ConnectConfig, type PoolHooks } from "../../core/transport.js";
-import { jsonPath, jsonPredicate } from "../../query/json-predicate.js";
-import type { Column, Schema } from "../../schema/model.js";
-import { internalColumnName, internalObjectName, internalTableName, referentialActions } from "../../schema/model.js";
-import { columnChanges, structuralIndexKey, type Connection, type Datasource, type MigrationProvider } from "../../migrations/provider.js";
-import { historyTable, leadingIdentifier, splitTopLevel, squash, unquote, type DbColumn, type DbModel, type DbTable } from "../../migrations/diff.js";
-import type { TableChange } from "../../migrations/diff.js";
-import type { Section } from "../../migrations/provider.js";
-import { MigrationError } from "../../migrations/provider.js";
-import { OrmError, fail, safeInteger, bigintsAsText, encode as encodeScalar, dateGroupKey, scalarGroupKey, hashedName, literal, historyTableDDL, parameterValue } from "../../shared/index.js";
 import { mariadbPool, mysqlConnection, quoteMysqlIdentifier } from "./driver.js";
-import type { Adapter, Capabilities, TransactionOptions } from "../../core/adapter.js";
+
+import {
+  BaseDialect,
+  type Adapter,
+  type Capabilities,
+  type TransactionOptions,
+  createDatabaseFlow,
+  createProvider,
+  pushSection,
+  createAdapter,
+  createPoolRuntime,
+  openRuntime,
+  singletonConnect,
+  type ConnectConfig,
+  type PoolHooks,
+  type Column,
+  type Schema,
+  internalColumnName,
+  internalObjectName,
+  internalTableName,
+  referentialActions,
+  MigrationError,
+  columnChanges,
+  structuralIndexKey,
+  type Connection,
+  type Datasource,
+  type MigrationProvider,
+  type Section,
+  historyTable,
+  leadingIdentifier,
+  splitTopLevel,
+  squash,
+  unquote,
+  type DbColumn,
+  type DbModel,
+  type DbTable,
+  type TableChange,
+  jsonPath,
+  jsonPredicate,
+  OrmError,
+  fail,
+  safeInteger,
+  bigintsAsText,
+  encodeScalar,
+  dateGroupKey,
+  scalarGroupKey,
+  hashedName,
+  literal,
+  historyTableDDL,
+  parameterValue,
+} from "../../shared/adapter-internal.js";
 
 /** A connection from the driver pool; internal to the adapter, not part of the package public API. */
 interface MySQLPoolConnection {
@@ -136,7 +174,7 @@ const commentIn = (text: string, separator = " ") => {
  * @internal MySQL/MariaDB 方言实现：内部模块，不属于包公开 API。
  * MySQL/MariaDB dialect implementation: internal module, not part of the package public API.
  */
-export class MysqlDialect extends BaseDialect {
+class MysqlDialect extends BaseDialect {
   name = "mysql" as const;
   providerId = "mysql" as const;
   capabilities: Capabilities = { returning: false, isolationLevels: ["read committed", "repeatable read", "serializable"] };
@@ -695,7 +733,7 @@ export class MysqlDialect extends BaseDialect {
  * @internal 方言单例：内部模块，不属于包公开 API。
  * Dialect singleton: internal module, not part of the package public API.
  */
-export const mysqlDialect = new MysqlDialect();
+const mysqlDialect = new MysqlDialect();
 
 /**
  * 迁移提供者：core 的标准迁移管线 + 本方言的翻译。
@@ -707,11 +745,6 @@ export const mysqlDialect = new MysqlDialect();
  */
 export const mysqlProvider: MigrationProvider = createProvider(mysqlDialect);
 
-export interface MySQLOptions {
-  /** Connection URL; protocol-critical options are fixed by the adapter. Pool sizing uses the mariadb names directly: `connectionLimit`, `minimumIdle`, `acquireTimeout` and `idleTimeout` (seconds). */
-  connection: string;
-}
-
 /**
  * 为解析后的 schema 生成 MySQL DDL。
  * Emit MySQL DDL for a parsed schema.
@@ -719,6 +752,18 @@ export interface MySQLOptions {
 export function mysqlSchemaSQL(schema: Schema): string[] {
   return mysqlDialect.schemaDDL(schema);
 }
+
+/**
+ * Create a MySQL / MariaDB adapter. The raw URL is used verbatim as the cache key — callers
+ * passing the same connection string reuse one pool; pool sizing params (`connectionLimit`,
+ * `minimumIdle`, ...) are part of the pool's identity, so URLs that differ only in sizing
+ * get independent pools.
+ */
+export function mysql(connection: string): Adapter {
+  return createAdapter(mysqlDialect, () => connectMysqlSingleton(connection));
+}
+
+const connectMysqlSingleton = singletonConnect((raw) => openRuntime(mysqlConnect, raw));
 
 /** Declarative connection differences; the shared `openRuntime` owns the skeleton. */
 const mysqlConnect: ConnectConfig = {
@@ -760,7 +805,3 @@ const mysqlConnect: ConnectConfig = {
   makeRuntime: (pool: any, mariadb: any, parsed: any) => createPoolRuntime(mysqlDialect, mysqlHooks(mariadb, parsed.connection), pool),
   translate: mysqlDialect.translate,
 };
-
-export function mysql(options: MySQLOptions): Adapter {
-  return createAdapter(mysqlDialect, () => openRuntime(mysqlConnect, options?.connection));
-}

@@ -8,6 +8,7 @@ import { deploy, diff, migrate, MigrationError, push, resolve, status } from "..
 import type { CommandOptions } from "../../src/migrations/index.js";
 import { sandbox, targets, type Sandbox } from "../helpers/databases.js";
 import { providerFor } from "../../src/adapters/registry.js";
+import { postgresProvider } from "../../src/adapters/postgres/index.js";
 import { createClient } from "../../src/core/client.js";
 import { parseSchema } from "../../src/schema/index.js";
 
@@ -106,7 +107,6 @@ for (const target of targets) {
       expect(result.applied).toEqual([result.migration!]);
       expect(migrationFiles()).toEqual([result.migration + ".sql"]);
       const engines: Record<string, string> = {
-        sqlite: "sqlite",
         postgres: "postgresql",
         mysql: "mysql",
         mariadb: "mysql",
@@ -282,9 +282,8 @@ for (const target of targets) {
       expect((await push({ ...options, force: true })).changed).toBeTrue();
     });
 
-    // Comments are written to the database and participate in migrations: supported by MySQL/PostgreSQL, ignored by SQLite
+    // Comments are written to the database and participate in migrations
     test("comments round-trip through migrate", async () => {
-      const supports = target !== "sqlite";
       const C1 = `// Note table
 model Note {
   id: int @id @auto // Primary key
@@ -295,18 +294,14 @@ model Note {
       await migrate({ ...options, name: "init" });
       expect((await diff({ ...options, from: "database", to: "schema" })).diff.empty).toBeTrue();
 
-      // Modifying comments: supported databases produce a change, SQLite sees no change
+      // Modifying comments produces a change
       await nextSecond();
       const C2 = C1.replace("// Title", "// New title").replace("// Note table", "// New note table");
       writeSchema(C2);
       const result = await migrate({ ...options, name: "comments" });
-      if (supports) {
-        const sql = readFileSync(join(dir, "migrations", result.migration + ".sql"), "utf8");
-        expect(sql).toContain("New title");
-        expect(sql).toContain("New note table");
-      } else {
-        expect(result.migration).toBeUndefined();
-      }
+      const sql = readFileSync(join(dir, "migrations", result.migration + ".sql"), "utf8");
+      expect(sql).toContain("New title");
+      expect(sql).toContain("New note table");
       expect((await diff({ ...options, from: "database", to: "schema" })).diff.empty).toBeTrue();
 
       // Still consistent after removing comments
@@ -468,9 +463,39 @@ model Note {
     test("the lock file pins the provider", async () => {
       await migrate(options);
       const lock = join(dir, "migrations", "migration_lock.toml");
-      const other = target === "sqlite" ? "postgresql" : "sqlite";
+      const other = target === "postgres" ? "mysql" : "postgresql";
       writeFileSync(lock, readFileSync(lock, "utf8").replace(/provider = ".*"/, `provider = "${other}"`));
       await expectMigrationError(status(options), "PROVIDER_MISMATCH");
+    });
+
+    // migrate closes the main connection when scratch creation fails
+    test("migrate and push close the main connection when scratch creation fails", async () => {
+      const scratchDir = mkdtempSync(join(tmpdir(), "tsorm-cleanup-"));
+      const provider = await providerFor(box.url);
+      const originalScratch = provider.createScratch;
+      const originalConnect = provider.connectOrCreate;
+      let closed = 0;
+      provider.connectOrCreate = async (ds) => {
+        const result = await originalConnect(ds);
+        const close = result.conn.close.bind(result.conn);
+        result.conn.close = async () => {
+          closed++;
+          await close();
+        };
+        return result;
+      };
+      provider.createScratch = async () => {
+        throw new Error("scratch creation failed");
+      };
+      try {
+        writeFileSync(join(scratchDir, "schema.orm"), "model Item {\n id: int @id @auto\n}");
+        await expect(migrate({ cwd: scratchDir, url: box.url })).rejects.toThrow("scratch creation failed");
+        expect(closed).toBe(1);
+      } finally {
+        provider.createScratch = originalScratch;
+        provider.connectOrCreate = originalConnect;
+        rmSync(scratchDir, { recursive: true, force: true });
+      }
     });
   });
 }
@@ -478,16 +503,35 @@ model Note {
 describe("migration options", () => {
   // The shadow database URL must differ from the main database URL
   test("the shadow url must differ from the database url", async () => {
-    await expectMigrationError(status({ url: "file:./x.db", shadowDatabaseUrl: "file:./x.db" }), "INVALID_URL");
+    await expectMigrationError(status({ url: "mysql://u:p@localhost/x", shadowDatabaseUrl: "mysql://u:p@localhost/x" }), "INVALID_URL");
+  });
+
+  // Equivalent target and shadow URLs are rejected even across host aliases
+  test.each([
+    ["mysql://u:p@localhost/app", "mysql://other:secret@localhost:3306/app?connectTimeout=1000"],
+    ["postgresql://u:p@localhost/app", "postgresql://other:secret@localhost:5432/app?schema=public"],
+    ["mysql://u:p@localhost/app", "mysql://u:p@127.0.0.1/app"],
+    ["postgresql://u:p@localhost/app", "postgresql://u:p@127.0.0.1/app"],
+  ])("rejects equivalent target and shadow URLs: %s", async (url, shadowUrl) => {
+    const provider = await providerFor(url);
+    await expect(provider.createScratch(provider.parseDatasource(url, "."), provider.parseDatasource(shadowUrl, "."))).rejects.toMatchObject({ code: "INVALID_URL" });
   });
 
   // Reports an error when the schema file is missing
   test("a missing schema file is reported", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tsorm-mig-"));
     try {
-      await expectMigrationError(diff({ cwd: dir, from: "empty" }), "SCHEMA_NOT_FOUND");
+      await expectMigrationError(diff({ cwd: dir, from: "empty", url: "mysql://u:p@localhost/app" }), "SCHEMA_NOT_FOUND");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  for (const namespace of ["", "pg_catalog", "information_schema", "a".repeat(64), "中".repeat(22), "bad\0name"]) {
+    test(`migration rejects invalid PostgreSQL namespace ${JSON.stringify(namespace)}`, () => {
+      expect(() => {
+        return postgresProvider.parseDatasource("postgresql://localhost/app?schema=" + encodeURIComponent(namespace), ".");
+      }).toThrow();
+    });
+  }
 });

@@ -3,7 +3,7 @@ layout: home
 hero:
   name: TSORM
   text: 类型安全的 TypeScript ORM
-  tagline: 一套模型定义 DSL，一套 API，覆盖 SQLite、MySQL / MariaDB 与 PostgreSQL。
+  tagline: 一套模型定义 DSL，一套 API，覆盖 MySQL、MariaDB 与 PostgreSQL。
   image:
     src: /logo.svg
     alt: TSORM
@@ -24,7 +24,7 @@ features:
   - icon: |-
       <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7.5 10 2.5 2.5-2.5 2.5"/><path d="M13 15h3.5"/></svg>
     title: 一套 API
-    details: 用一套类型安全 API 在 SQLite、MySQL / MariaDB 与 PostgreSQL 上查询、聚合和写入，嵌套写入自动在事务中完成。
+    details: 用一套类型安全 API 在 MySQL / MariaDB 与 PostgreSQL 上查询、聚合和写入，嵌套写入自动在事务中完成。
     link: /zh/client/overview
     linkText: 了解更多
   - icon: |-

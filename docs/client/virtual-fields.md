@@ -11,7 +11,7 @@ A virtual field is computed synchronously over query results and is never writte
 ```ts
 import { createClient } from "./generated/client.ts";
 
-const base = createClient({ connection: "file:./app.sqlite" });
+const base = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" });
 const db = base.$extend({
   virtuals: {
     user: {
@@ -41,7 +41,7 @@ const shared = {
   },
 } as const;
 
-const db = createClient({ connection: "file:./app.sqlite" }).$extend({
+const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" }).$extend({
   virtuals: {
     user: {
       ...shared,

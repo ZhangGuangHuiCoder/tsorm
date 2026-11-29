@@ -102,7 +102,7 @@ export function storedInstant(value: unknown): Date {
  * 行内 datetime 列的存储值 → Date；timestamp 列先还原成安全整数毫秒。
  * Converts an inline datetime column's stored value to Date; timestamp columns first restore safe integer milliseconds.
  */
-export function decodeInstant(column: Column, stored: any): Date {
+function decodeInstant(column: Column, stored: any): Date {
   return storedInstant(column.dateStorage === "timestamp" ? safeInteger(stored) : stored);
 }
 /**
@@ -190,29 +190,18 @@ export function encode(c: Column, value: any): any {
 /** Column metadata is fixed per table; cache expanded entries to avoid repeating Object.entries for every row. */
 const decodedColumns = new WeakMap<Table, [string, Column][]>();
 /**
- * Row decoding modes:
- * - `inlineDates`: decode datetime directly in the column loop, avoiding a second row pass.
- * - `normalize`: also normalize raw driver values (decimal text to BigInt and large integers to safe integers).
+ * 行解码：datetime 在列循环内直接解码，避免二次遍历行。
+ * Row decoding: datetimes decode inline in the column loop, avoiding a second row pass.
  */
-type DecodeMode = "inlineDates" | "normalize";
-export function decode(t: Table, raw: any, mode: DecodeMode): any {
+export function decode(t: Table, raw: any): any {
   let columns = decodedColumns.get(t);
   if (columns === undefined) {
     columns = Object.entries(t.columns);
     decodedColumns.set(t, columns);
   }
-  const normalize = mode === "normalize";
   const result: any = {};
   for (const [k, c] of columns) {
-    let value = raw[k];
-    // Normalization must precede the JSON branch to preserve normalize-then-decode semantics.
-    if (normalize) {
-      if (c.type === "decimal" && typeof value === "string" && /^-?\d+$/.test(value)) {
-        value = BigInt(value);
-      } else if (typeof value === "bigint" && c.type !== "bigint" && c.type !== "decimal") {
-        value = safeInteger(value);
-      }
-    }
+    const value = raw[k];
     if (c.type === "json") {
       result[k] = decodeJson(c.json!, value, c.nullable, k);
       continue;
@@ -251,13 +240,6 @@ export function decode(t: Table, raw: any, mode: DecodeMode): any {
   }
   return result;
 }
-/**
- * 归一化行解码单遍入口：原始值归一化与 datetime 解码合并进 `decode` 的列循环，且不修改入参。
- * Single-pass normalized row decoding: raw-value normalization and datetime decoding are folded into `decode`'s column loop without mutating the input.
- */
-export const decodeNormalizedRow = (t: Table, raw: any): any => {
-  return decode(t, raw, "normalize");
-};
 
 function encodeBigInt(c: Column, value: any): bigint {
   if (typeof value === "string" && /^-?\d+$/.test(value)) {
@@ -360,7 +342,7 @@ export function finiteNumber(value: unknown): number {
  * 将任意驱动二进制值（Buffer、Uint8Array、ArrayBuffer）归一化为普通 Uint8Array 视图。
  * Normalizes any driver binary (Buffer, Uint8Array, ArrayBuffer) to a plain Uint8Array view.
  */
-export function toBytes(value: unknown): Uint8Array {
+function toBytes(value: unknown): Uint8Array {
   if (value instanceof ArrayBuffer) {
     return new Uint8Array(value);
   }

@@ -53,7 +53,6 @@ await db.account.update({
 
 | 数据库          | 物理类型 | 说明                                                             |
 | --------------- | -------- | ---------------------------------------------------------------- |
-| SQLite          | `TEXT`   | 通过 `json_valid` 的 `CHECK` 约束校验                            |
 | MySQL / MariaDB | `JSON`   | 适配器固定 `autoJsonMap: false`，`connection` 中的同名设置被覆盖 |
 | PostgreSQL      | `JSONB`  | 查询级文本解析，避免混淆 JSON 字符串与原始 JSON 文本             |
 

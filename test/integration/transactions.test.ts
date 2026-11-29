@@ -1,11 +1,13 @@
 // Transactions: commit and rollback, automatic joining, failure semantics, nesting, timeout and isolation levels.
 import { describe, expect, test } from "bun:test";
-import { OrmError, type RuntimeAdapter, type Session } from "../../src/index.js";
-import { sqlite } from "../../src/adapters/sqlite/index.js";
+import { OrmError } from "../../src/index.js";
+import type { RuntimeAdapter, Session } from "../../src/core/adapter.js";
+import { postgres } from "../../src/adapters/postgres/index.js";
 import { createClient, eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
 
 const transactionHarness = () => {
-  const base = sqlite({ connection: "file::memory:" });
+  // Dialect/capabilities come from the postgres adapter without connecting; sessions are fakes.
+  const base = postgres("postgresql://u:p@localhost/app");
   const calls = { begin: 0, commit: 0, rollback: 0, release: 0 };
   const session: Session = {
     execute: async () => {
@@ -248,9 +250,6 @@ eachDatabase("transactions", (ctx) => {
       } else {
         await expectOrmError(run, "UNSUPPORTED_CAPABILITY");
       }
-    }
-    if (ctx.target === "sqlite") {
-      expect(levels).toEqual(["serializable"]);
     }
   });
 

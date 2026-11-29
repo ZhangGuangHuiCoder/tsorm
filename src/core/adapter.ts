@@ -57,8 +57,6 @@ export interface Dialect {
   pageValue(value: number | null): number | bigint | null;
   bigintOperand(value: any): any;
   wrapDecimalOperand(operand: string): string;
-  /** Decimal comparison parameters for engines whose aggregate expressions have no affinity. */
-  decimalComparisonOperand?(operand: string): string;
   /** Converts one stored value into the client frame; synthetic columns bypass the row decoder. */
   decodeValue?(column: Column, value: any): any;
   integerDivide(expr: string): string;

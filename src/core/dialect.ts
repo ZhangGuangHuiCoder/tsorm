@@ -34,8 +34,8 @@ export abstract class BaseDialect implements Dialect {
   param = (index: number) => this.parameter(index);
 
   // ─── Value encoding and decoding ────────────────────────────────────────────────────────────
-  /** Row decoding: inline datetime decoding by default; dialects needing raw-value normalization override this with single-pass decoding. */
-  decode = (table: Table, row: any): any => decodeRow(table, row, "inlineDates");
+  /** Row decoding: datetime columns decode inline in the shared column loop. */
+  decode = (table: Table, row: any): any => decodeRow(table, row);
   /** Single stored-value decoding: identical across all three dialects (datetime columns only). */
   decodeValue = decodeDateValue;
   /** Grouping/cursor key: datetimes compare by milliseconds; other types use standard scalar keys. */

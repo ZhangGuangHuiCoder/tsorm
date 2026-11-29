@@ -8,7 +8,7 @@ Referential actions decide what happens to referencing records when the referenc
 
 ## Definition
 
-`onDelete` and `onUpdate` are options of `@relation`. `onDelete` defaults to `Restrict`; omitted `onUpdate` generates `RESTRICT` on MySQL / PostgreSQL and uses SQLite's default `NO ACTION`.
+`onDelete` and `onUpdate` are options of `@relation`. `onDelete` defaults to `Restrict`; omitted `onUpdate` generates `RESTRICT`.
 
 | Action     | Behavior                                                                          |
 | ---------- | --------------------------------------------------------------------------------- |

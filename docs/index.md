@@ -3,7 +3,7 @@ layout: home
 hero:
   name: TSORM
   text: A type-safe TypeScript ORM
-  tagline: A model-definition DSL and one API for SQLite, MySQL / MariaDB, and PostgreSQL.
+  tagline: A model-definition DSL and one API for MySQL, MariaDB, and PostgreSQL.
   image:
     src: /logo.svg
     alt: TSORM
@@ -24,7 +24,7 @@ features:
   - icon: |-
       <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7.5 10 2.5 2.5-2.5 2.5"/><path d="M13 15h3.5"/></svg>
     title: One API
-    details: Query, aggregate, and write through one type-safe API over SQLite, MySQL / MariaDB, and PostgreSQL. Nested writes run in a transaction.
+    details: Query, aggregate, and write through one type-safe API over MySQL / MariaDB and PostgreSQL. Nested writes run in a transaction.
     link: /client/overview
     linkText: Learn more
   - icon: |-

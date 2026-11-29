@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { OrmError } from "../../src/index.js";
 import { storedInstant, writeInstant } from "../../src/shared/index.js";
-import { sqlite } from "../../src/adapters/sqlite/index.js";
+import { postgres } from "../../src/adapters/postgres/index.js";
 import { parseSchema } from "../../src/schema/index.js";
 
 const srcRoot = fileURLToPath(new URL("../../src/", import.meta.url));
@@ -83,9 +83,9 @@ describe("storedInstant", () => {
 
 describe("legacy storage upgrade", () => {
   const table = parseSchema("model Event {\n id: int @id @auto\n at: datetime\n}").tables.Event;
-  const decode = sqlite().dialect.decode;
+  const decode = postgres("postgresql://u:p@localhost/app").dialect.decode;
 
-  test("SQLite wall-clock rows must be converted to zoned ISO before upgrading", () => {
+  test("wall-clock rows must be converted to zoned ISO before upgrading", () => {
     // Old versions stored +08:00 wall-clock as "2026-11-17 08:00:00.000", new version only accepts timestamps with timezone.
     expect(() => {
       return decode(table, { id: 1, at: "2026-11-17 08:00:00.000" });

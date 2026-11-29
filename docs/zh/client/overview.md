@@ -12,7 +12,7 @@ description: 创建、配置与关闭客户端，读取能力，处理错误。
 import { createClient } from "./generated/client.ts";
 
 const db = createClient({
-  connection: "file:./app.sqlite",
+  connection: "mysql://root:test_password@127.0.0.1:3306/app",
 });
 
 try {
@@ -39,7 +39,7 @@ try {
 ```ts
 import { createClient } from "./generated/client.ts";
 
-const db = createClient({ connection: "file:./app.sqlite" });
+const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" });
 // const db = createClient({ connection: "mysql://app:password@localhost:3306/app" });
 // const db = createClient({ connection: "postgresql://app:password@localhost:5432/app" });
 ```

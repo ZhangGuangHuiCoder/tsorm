@@ -1,7 +1,6 @@
 // Compile-time checks for generated client types, validated by `tsc -p tsconfig.types.json`. Never executed.
 // Every @ts-expect-error line below MUST fail to compile on its successor, otherwise tsc will flag the directive as unused.
 import { createClient, type PostRow, type UserRow } from "../fixtures/client.ts";
-import { sqlite } from "../../src/adapters/sqlite/index.ts";
 import { mysql } from "../../src/adapters/mysql/index.ts";
 import { postgres } from "../../src/adapters/postgres/index.ts";
 
@@ -12,7 +11,7 @@ const assert = <T extends true>() => {
 };
 
 export async function checks() {
-  const db = createClient({ connection: "file::memory:" });
+  const db = createClient({ connection: "postgresql://u:p@localhost/app" });
 
   // Field types on full record
   const user = await db.user.findUniqueOrThrow({ where: { id: 1 } });
@@ -152,23 +151,21 @@ export async function checks() {
 
 // Pool sizing and target schema both live inside the connection URL; adapter options no longer accept pool or dbSchema.
 export function poolOptions() {
-  mysql({ connection: "mysql://u:p@localhost/app?connectionLimit=10&minimumIdle=1&acquireTimeout=5000&idleTimeout=60" });
-  postgres({ connection: "postgresql://u:p@localhost/app?max=10&connectionTimeoutMillis=5000&schema=app" });
+  mysql("mysql://u:p@localhost/app?connectionLimit=10&minimumIdle=1&acquireTimeout=5000&idleTimeout=60");
+  postgres("postgresql://u:p@localhost/app?max=10&connectionTimeoutMillis=5000&schema=app");
   // @ts-expect-error Pool sizing belongs in the connection URL
-  mysql({ connection: "mysql://u:p@localhost/app", pool: { max: 10 } });
+  mysql("mysql://u:p@localhost/app", { pool: { max: 10 } });
   // @ts-expect-error Pool sizing belongs in the connection URL
-  postgres({ connection: "postgresql://u:p@localhost/app", pool: { max: 10 } });
+  postgres("postgresql://u:p@localhost/app", { pool: { max: 10 } });
   // @ts-expect-error Target schema goes in the connection URL's schema param
-  postgres({ connection: "postgresql://u:p@localhost/app", dbSchema: "app" });
-  // @ts-expect-error SQLite has a single connection only; no pooling allowed
-  sqlite({ connection: "file::memory:", pool: { max: 4 } });
+  postgres("postgresql://u:p@localhost/app", { dbSchema: "app" });
 }
 
 // The connection URL is the single entry point; adapter is no longer a client option, and createClient returns synchronously.
 export function connectionOptions() {
-  createClient({ connection: "file::memory:" });
+  createClient({ connection: "mysql://u:p@localhost/app" });
   // @ts-expect-error connection is required
   createClient({});
   // @ts-expect-error adapter is no longer a client option
-  createClient({ adapter: sqlite(), connection: "file::memory:" });
+  createClient({ adapter: mysql("mysql://u:p@localhost/app"), connection: "mysql://u:p@localhost/app" });
 }

@@ -34,7 +34,7 @@ const user = await db.user.upsert({
 | 单条原生语句           | 只写标量字段；`create` 的唯一键值与 `where` 相同；模型未启用软删除，也没有指向软删除模型的外键检查。MySQL 还要求插入的记录只可能在 `where` 指定的唯一键上冲突，且 `update` 不修改该键 |
 | 同一事务内先查询后写入 | 其他情况，包括嵌套写入和软删除模型                                                                                                                                                    |
 
-原生语句在 SQLite 和 PostgreSQL 上是 `ON CONFLICT DO UPDATE`（冲突目标只包含 `where` 指定的唯一约束，其他唯一冲突仍会报错）；MySQL 上是 `ON DUPLICATE KEY UPDATE`，会在任意唯一键冲突时触发。`upsert` 不会恢复已软删除的记录：唯一键仍被占用，与其他写入已删除记录的操作一样失败。
+原生语句在 PostgreSQL 上是 `ON CONFLICT DO UPDATE`（冲突目标只包含 `where` 指定的唯一约束，其他唯一冲突仍会报错）；MySQL 上是 `ON DUPLICATE KEY UPDATE`，会在任意唯一键冲突时触发。`upsert` 不会恢复已软删除的记录：唯一键仍被占用，与其他写入已删除记录的操作一样失败。
 
 ::: warning 并发创建
 原生语句由数据库保证并发安全。先查询后写入的路径在并发首次创建时可能遇到唯一或事务冲突；ORM 不会自动重试，由调用方重试整个事务。
@@ -60,7 +60,7 @@ await db.post.updateMany({
 | `increment`、`decrement`、`multiply`、`divide` | `int`、`bigint`、`number`、`decimal` |
 
 - 每个字段一次一个运算，除数须为非零值；`int` 操作数必须是安全整数，`bigint` 接受 `bigint`、整数字符串或安全整数，整数除法向零截断。
-- `decimal` 操作数可以是数字字符串或数字，运算在数据库中执行（SQLite 不保证精确小数运算）。
+- `decimal` 操作数可以是数字字符串或数字，运算在数据库中执行。
 - `NULL` 参与运算的结果仍是 `NULL`；`int` 结果超出 JavaScript 安全整数范围时报 `NUMERIC_OVERFLOW`，整个操作回滚。
 
 ## updateMany
@@ -92,9 +92,9 @@ const updated = await db.post.updateManyAndReturn({
 
 ## 数据库差异
 
-| 能力                  | SQLite      | PostgreSQL  | MySQL / MariaDB                        |
-| --------------------- | ----------- | ----------- | -------------------------------------- |
-| `updateManyAndReturn` | `RETURNING` | `RETURNING` | 事务内先选出匹配主键，再逐条更新并读回 |
+| 能力                  | PostgreSQL  | MySQL / MariaDB                        |
+| --------------------- | ----------- | -------------------------------------- |
+| `updateManyAndReturn` | `RETURNING` | 事务内先选出匹配主键，再逐条更新并读回 |
 
 ## 下一步
 

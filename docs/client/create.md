@@ -45,11 +45,11 @@ const created = await db.user.createManyAndReturn({
 
 ## Database Differences
 
-| Capability            | SQLite                   | PostgreSQL               | MySQL / MariaDB                                          |
-| --------------------- | ------------------------ | ------------------------ | -------------------------------------------------------- |
-| Multi-row `INSERT`    | Supported                | Supported                | Supported                                                |
-| `skipDuplicates`      | `ON CONFLICT DO NOTHING` | `ON CONFLICT DO NOTHING` | Per-row, catching only unique conflicts                  |
-| `createManyAndReturn` | `RETURNING`              | `RETURNING`              | Per-row insert and primary-key readback in a transaction |
+| Capability            | PostgreSQL               | MySQL / MariaDB                                          |
+| --------------------- | ------------------------ | -------------------------------------------------------- |
+| Multi-row `INSERT`    | Supported                | Supported                                                |
+| `skipDuplicates`      | `ON CONFLICT DO NOTHING` | Per-row, catching only unique conflicts                  |
+| `createManyAndReturn` | `RETURNING`              | Per-row insert and primary-key readback in a transaction |
 
 The MySQL / MariaDB adapter does not use `RETURNING`: auto-generated primary keys use `insertId`, other records are read back by their supplied primary key, and MySQL avoids `INSERT IGNORE` so that invalid values, not-null, and foreign key errors are not swallowed. Unique constraints on soft-deleted models include deleted records, so `skipDuplicates` never restores them; foreign keys pointing at soft-deleted models must pass referential validation before deduplication, see [Soft Delete](../schema/soft-delete.md).
 

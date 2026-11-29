@@ -142,5 +142,4 @@ MySQL's DDL commits individually, so statements already executed by a failed mig
 ## Next Steps
 
 - [PostgreSQL](./postgres.md): a pooled adapter with native `RETURNING` and schema support
-- [SQLite](./sqlite.md): the single-connection adapter
 - [Versioned Migrations](../migrations.md): how migration failures are recorded and repaired

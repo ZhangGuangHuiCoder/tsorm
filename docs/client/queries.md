@@ -64,7 +64,7 @@ Conditions combine with `AND`, `OR`, and `NOT`, nested at most 12 levels.
 | `AND: []`       | Always true                                              |
 | `OR: []`        | Always false                                             |
 
-`contains`, `startsWith`, and `endsWith` use `LIKE` with automatic escaping; case sensitivity depends on the database and collation (see [Remaining Differences](../databases/overview.md#remaining-differences)). `mode: 'insensitive'` makes a string condition case-insensitive; PostgreSQL uses `ILIKE` for patterns, other databases `LOWER()` (SQLite transforms ASCII letters only).
+`contains`, `startsWith`, and `endsWith` use `LIKE` with automatic escaping; case sensitivity depends on the database and collation (see [Remaining Differences](../databases/overview.md#remaining-differences)). `mode: 'insensitive'` makes a string condition case-insensitive; PostgreSQL uses `ILIKE` for patterns, MySQL / MariaDB `LOWER()`.
 
 ### JSON Fields
 
@@ -235,7 +235,7 @@ const { data, total } = await db.account.findManyAndCount({
 });
 ```
 
-`total` applies the same `where`, soft-delete visibility, and `distinct`; `cursor`, `skip`, `take`, and projections do not affect it. Standalone calls open a snapshot transaction (SQLite: deferred `BEGIN`; MySQL/PostgreSQL: `repeatable read` read-only) and reuse an existing one, but raise `TRANSACTION_ISOLATION` at `read committed`, since the two reads could diverge. See [Transactions](./transactions.md#isolation-levels).
+`total` applies the same `where`, soft-delete visibility, and `distinct`; `cursor`, `skip`, `take`, and projections do not affect it. Standalone calls open a `repeatable read` read-only snapshot transaction and reuse an existing one, but raise `TRANSACTION_ISOLATION` at `read committed`, since the two reads could diverge. See [Transactions](./transactions.md#isolation-levels).
 
 ## Next Steps
 

@@ -25,7 +25,7 @@ jobs:
       # 构建顺带产出 VSIX 与文档站点；显式列出数据库，避免连通性探测导致静默跳过
       - name: Build & Test
         env:
-          TEST_DATABASES: sqlite,postgres,mysql,mariadb
+          TEST_DATABASES: postgres,mysql,mariadb
         run: |
           bun install --frozen-lockfile
           bun run build

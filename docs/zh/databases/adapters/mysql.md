@@ -142,5 +142,4 @@ MySQL 的 DDL 无法回滚，迁移失败时已执行的语句会保留，见[�
 ## 下一步
 
 - [PostgreSQL](./postgres.md)：连接池适配器，使用原生 `RETURNING` 并支持 schema
-- [SQLite](./sqlite.md)：单连接适配器
 - [版本化迁移](../migrations.md)：迁移失败如何记录和修复

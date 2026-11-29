@@ -160,7 +160,7 @@ model Note {
 }
 ```
 
-Consecutive comment lines are joined with newlines; standalone lines between fields and `/* */` blocks are not stored, and the limit is 1024 characters. MySQL and PostgreSQL persist comments and migrations track them; SQLite ignores them.
+Consecutive comment lines are joined with newlines; standalone lines between fields and `/* */` blocks are not stored, and the limit is 1024 characters. Both MySQL and PostgreSQL persist comments, and migrations track them.
 
 ## Soft Delete
 

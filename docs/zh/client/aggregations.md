@@ -35,7 +35,7 @@ const totals = await db.post.aggregate({
 | `bigint`        | `string \| null` | `string \| null` |
 | `decimal`       | `string \| null` | `string \| null` |
 
-字符串结果避免将 bigint 和 decimal 聚合值转换为 JavaScript number；SQLite 的数值存储与精度限制仍然适用。`having` 的 decimal 阈值接受字符串或有限 number，不受源字段 precision/scale 限制；SQLite 对 decimal 比较参数显式进行 NUMERIC 转换。
+字符串结果避免将 bigint 和 decimal 聚合值转换为 JavaScript number。`having` 的 decimal 阈值接受字符串或有限 number，不受源字段 precision/scale 限制。
 
 ## groupBy
 

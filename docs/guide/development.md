@@ -4,7 +4,7 @@ description: Development prerequisites, build and regression commands, database 
 
 # Development & Validation
 
-Requires Node.js 22.15+. Scripts, tests, example runs, and extension bundling use Bun; server database tests need dedicated database services.
+Requires Node.js 20.0+ for the CLI and runtime; scripts, tests, example runs, and extension bundling use Bun. Scripts, tests, example runs, and extension bundling use Bun; server database tests need dedicated database services.
 
 ## Test Scope
 
@@ -42,12 +42,12 @@ bun test/bench/bench-datetime.ts   # 1,000,000 datetime values, 1 run by default
 bun test/bench/bench-datetime.ts 3 # 3 runs
 ```
 
-`bench.ts` also covers `bigintsAsText` (with and without bigint values) and JSON validation via `encodeJson`. Reference thresholds — SQLite full decode < 500 ns/row, `bigintsAsText` < 80 ns/row, ISO `storedInstant` < 45 ns/value — are measurement goals, not assertions; record real numbers and explain misses.
+`bench.ts` also covers `bigintsAsText` (with and without bigint values) and JSON validation via `encodeJson`. Reference thresholds — full row decode < 500 ns/row, `bigintsAsText` < 80 ns/row, ISO `storedInstant` < 45 ns/value — are measurement goals, not assertions; record real numbers and explain misses.
 
 Tests guard the entrypoint symbol tables in the [Client API](../reference/client-api.md) against actual exports (`@internal` helpers excluded). Run after changing any `export`:
 
 ```bash
-TEST_DATABASES=sqlite bun test test/unit/runtime.test.ts
+bun test test/unit/runtime.test.ts
 ```
 
 ## Release
@@ -68,17 +68,15 @@ bun run test
 # Forward a test path and additional Bun test options.
 bun run test test/unit/schema.test.ts --timeout 10000
 
-# Run without external database services.
-TEST_DATABASES=sqlite bun test
+# Unit tests and offline suites only; matrix and server flows need a reachable server.
+TEST_DATABASES=postgres bun test
 
 # Require all listed services; unavailable targets fail the run.
-TEST_DATABASES=sqlite,mysql,mariadb,postgres bun test
+TEST_DATABASES=postgres,mysql,mariadb bun test
 
-# Run a focused SQLite regression suite.
-TEST_DATABASES=sqlite bun test ./test/integration/sqlite-regressions.test.ts
 ```
 
-`bun test` discovers tests under `test/` and `extensions/test/`; `bun run test` also starts `examples/compose.yaml` (requires Docker). Without `TEST_DATABASES`, the helper includes SQLite and probes configured server databases; an explicit list selects only those targets. SQLite-only runs do not verify server-specific behavior.
+`bun test` discovers tests under `test/` and `extensions/test/`; `bun run test` also starts `examples/compose.yaml` (requires Docker). Without `TEST_DATABASES`, the helper probes configured server databases and includes the reachable ones; an explicit list selects only those targets, and a listed but unreachable database fails the run.
 
 | Database   | Connection variables                                       | Default test port |
 | ---------- | ---------------------------------------------------------- | ----------------- |

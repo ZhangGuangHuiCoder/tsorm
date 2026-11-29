@@ -12,7 +12,7 @@ description: Create, configure, and close the client; read capabilities; handle 
 import { createClient } from "./generated/client.ts";
 
 const db = createClient({
-  connection: "file:./app.sqlite",
+  connection: "mysql://root:test_password@127.0.0.1:3306/app",
 });
 
 try {
@@ -39,7 +39,7 @@ The same models and generated client work with any adapter; switching requires n
 ```ts
 import { createClient } from "./generated/client.ts";
 
-const db = createClient({ connection: "file:./app.sqlite" });
+const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" });
 // const db = createClient({ connection: "mysql://app:password@localhost:3306/app" });
 // const db = createClient({ connection: "postgresql://app:password@localhost:5432/app" });
 ```

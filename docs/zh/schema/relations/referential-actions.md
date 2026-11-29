@@ -8,7 +8,7 @@ description: 在 schema.orm 中用 @relation 配置 onDelete 与 onUpdate，以�
 
 ## 定义
 
-`onDelete` 与 `onUpdate` 是 `@relation` 的选项。`onDelete` 默认为 `Restrict`；省略 `onUpdate` 时，MySQL / PostgreSQL 生成 `RESTRICT`，SQLite 使用数据库默认的 `NO ACTION`。
+`onDelete` 与 `onUpdate` 是 `@relation` 的选项。`onDelete` 默认为 `Restrict`；省略 `onUpdate` 时生成 `RESTRICT`。
 
 | 动作       | 行为                                       |
 | ---------- | ------------------------------------------ |

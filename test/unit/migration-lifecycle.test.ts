@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { describe, expect, test } from "bun:test";
 import mariadb from "mariadb";
 import pg from "pg";
 import { providerFor } from "../../src/adapters/registry.js";
+import { modified } from "../../src/migrations/history.js";
 
 // Stub external I/O to verify ORM-owned cleanup after migration failures.
 describe("migration provider lifecycle", () => {
@@ -131,6 +133,19 @@ describe("migration provider lifecycle", () => {
       expect(targetClosed).toBe(1);
     } finally {
       pg.Client = original;
+    }
+  });
+
+  test("migration checksums accept LF and legacy CRLF in either direction", () => {
+    for (const [stored, local] of [
+      ["SELECT 1;\r\nSELECT 2;\r\n", "SELECT 1;\nSELECT 2;\n"],
+      ["SELECT 1;\n", "SELECT 1;\r\n"],
+    ]) {
+      const hash = (s: string) => {
+        return createHash("sha256").update(s).digest("hex");
+      };
+      expect(modified({ checksum: hash(stored) } as any, { sql: local } as any)).toBe(false);
+      expect(modified({ checksum: hash(stored) } as any, { sql: local + "SELECT 3;" } as any)).toBe(true);
     }
   });
 });

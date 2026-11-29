@@ -33,16 +33,15 @@ export type ClientOptions = Omit<core.ClientOptions, "adapter"> & {
 };
 /**
  * 供生成客户端使用的内部组装辅助函数。它根据显式 schema 和 `connection` URL 同步创建客户端，
- * 接受 `postgresql://`、`mysql://`（或 `mariadb://`）以及 SQLite `file:` URL，并根据协议选择适配器。
+ * 接受 `postgresql://`、`mysql://`（或 `mariadb://`）URL，并根据协议选择适配器。
  * 调用不会打开连接或加载驱动，二者都推迟到首次数据库操作。
  *
  * 此函数仅供生成客户端组装及其他高级用途。常规用户应调用生成客户端导出的 `createClient(options)`。
  *
  * Internal assembly helper used by generated clients. It creates a client synchronously from an
- * explicit schema and a `connection` URL: `postgresql://`, `mysql://` and SQLite `file:` URLs are
- * accepted: `postgresql://`, `mysql://` (or `mariadb://`) and `file:`. The adapter is picked
- * from the scheme. The call opens no connection and loads no driver: both happen on the first
- * database operation.
+ * explicit schema and a `connection` URL: `postgresql://`, `mysql://` (or `mariadb://`) are
+ * accepted. The adapter is picked from the scheme. The call opens no connection and loads no
+ * driver: both happen on the first database operation.
  *
  * This function is for generated-client assembly and other advanced use only. Regular users should
  * call the `createClient(options)` exported by their generated client instead.
@@ -54,7 +53,7 @@ export function internalCreateClient<S extends Spec = Spec>(schema: Schema, opti
 // ─── 客户端与核心契约类型 ──────────────────────────────────────────────────
 // ─── Client and core contract types ────────────────────────────────────────
 export type { Client, TxClient, Spec, Query, Payload, Where, OrderBy, JsonFilter } from "./core/client-types.js";
-export type { Adapter, RuntimeAdapter, Dialect, Session, CompiledSQL, QueryResult, Capabilities, TransactionOptions, IsolationLevel } from "./core/adapter.js";
+export type { Capabilities, TransactionOptions, IsolationLevel } from "./core/adapter.js";
 export type { Logger, ClientEvent } from "./core/events.js";
 export type { FieldUpdate, DecimalUpdate, Invalid } from "./core/client-types.js";
 export type { OmitFields, GlobalOmit, WithOmit, SortOrder } from "./core/client-types.js";

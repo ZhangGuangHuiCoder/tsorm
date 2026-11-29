@@ -8,7 +8,7 @@ type Guard = (kind: Kind, condition: () => string) => string;
  * The dialect-specific SQL of a JSON path filter. Every call of `type`, `text` or `number`
  * binds the path again, so they must be called in the order their SQL appears in the text.
  */
-export interface JsonAccess {
+interface JsonAccess {
   /** JSON type name of the value at the path. */
   type(): string;
   /** The value at the path as text. */

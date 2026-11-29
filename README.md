@@ -4,18 +4,18 @@
 
 # TSORM
 
-**A type-safe TypeScript ORM with one API for SQLite, MySQL/MariaDB and PostgreSQL.**
+**A type-safe TypeScript ORM with one API for MySQL/MariaDB and PostgreSQL.**
 
 [![npm version](https://img.shields.io/npm/v/@ofis/tsorm.svg)](https://www.npmjs.com/package/@ofis/tsorm)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-%E2%89%A5%2022.15-brightgreen.svg)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/node-%E2%89%A5%2020.0-brightgreen.svg)](https://nodejs.org)
 
 </div>
 
 ## Features
 
 - **Inferred types** — `select`, `include` and relation writes are typed end to end
-- **Multi-database** — SQLite via built-in `node:sqlite`; bundled `mariadb` and `pg` drivers
+- **Multi-database** — bundled `mariadb` and `pg` drivers for MySQL 8.0.16+, MariaDB 10.6+, and PostgreSQL 14+
 - **Versioned migrations** — `tsorm` CLI for schema diff, migrate, deploy and push
 - **VS Code extension** — highlighting, diagnostics, formatting and completion for `.orm` files
 
@@ -30,7 +30,7 @@
 npm install @ofis/tsorm
 ```
 
-Requires Node.js 22.15+ (any maintained LTS line).
+Requires Node.js 20.0+, the same floor as the bundled `mariadb` driver.
 
 ## Usage
 
@@ -50,18 +50,22 @@ model Post {
 }
 ```
 
-Generate the client and create the tables in the SQLite database used below before running the example:
+Generate the client and create the tables in the MySQL database used below (any MySQL 8.0.16+, MariaDB 10.6+ or PostgreSQL 14+ server works the same way):
+
+```bash
+docker run --name tsorm-mysql -e MYSQL_ROOT_PASSWORD=test_password -e MYSQL_DATABASE=app -p 127.0.0.1:3306:3306 -d mysql:8.0
+```
 
 ```bash
 tsorm generate --schema schema.orm --out generated/client.ts
-DATABASE_URL=file:./app.sqlite tsorm push --schema schema.orm
+DATABASE_URL=mysql://root:test_password@127.0.0.1:3306/app tsorm push --schema schema.orm
 ```
 
 ```ts
 import { createClient } from "./generated/client.ts";
 
 const db = createClient({
-  connection: "file:./app.sqlite",
+  connection: "mysql://root:test_password@127.0.0.1:3306/app",
 });
 
 await db.user.create({
@@ -85,4 +89,4 @@ bun run build
 | `bun run release [level]` | Tags the bumped version and pushes it for CI to publish                           |
 | `bun run docs`            | Serves the docs locally (English `/`, 中文 `/zh/`)                                |
 
-Run `TEST_DATABASES=sqlite bun test` for a deterministic check. See [Development & Validation](docs/guide/development.md) for the full workflow, connection variables and server coverage.
+Unit tests run without a database; integration targets auto-join when reachable, and `TEST_DATABASES=postgres,mysql` pins them explicitly. See [Development & Validation](docs/guide/development.md) for the full workflow, connection variables and server coverage.

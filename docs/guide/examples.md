@@ -1,10 +1,10 @@
 ---
-description: Run the complete in-repository example project against SQLite, MySQL, and PostgreSQL.
+description: Run the complete in-repository example project against MySQL and PostgreSQL.
 ---
 
 # Full Example
 
-The repository ships a complete example in `examples/`: one set of models and code, run against SQLite, MySQL, and PostgreSQL.
+The repository ships a complete example in `examples/`: one set of models and code, run against MySQL and PostgreSQL.
 
 | File           | Contents                                                                               |
 | -------------- | -------------------------------------------------------------------------------------- |
@@ -28,10 +28,6 @@ Each run regenerates the example client; `bun run example` without a database ar
 
 ::: code-group
 
-```bash [SQLite]
-bun run example sqlite
-```
-
 ```bash [MySQL]
 docker compose -f examples/compose.yaml up -d --wait mysql
 bun run example mysql
@@ -46,7 +42,7 @@ bun run example pgsql
 
 ## Configuration
 
-Connection strings are built into `demo.ts`, pointing at the local `compose.yaml` instances (SQLite uses a temporary file); `datetime` columns come back as `Date` objects. Tables are created at startup via the migration API and `reset` (which empties the model's tables), so every run starts clean and re-running needs no manual preparation. On exit only the connection is closed.
+Connection strings are built into `demo.ts`, pointing at the local `compose.yaml` instances; `datetime` columns come back as `Date` objects. Tables are created at startup via the migration API and `reset` (which empties the model's tables), so every run starts clean and re-running needs no manual preparation. On exit only the connection is closed.
 
 ## Reading Order
 

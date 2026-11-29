@@ -17,7 +17,7 @@ export interface Prompter {
   confirm(message: string): Promise<boolean>;
 }
 export interface CommandOptions {
-  /** Database url, default `file:./dev.db`. Its scheme selects the migration provider; see the CLI usage for the accepted url forms. */
+  /** Database url, required. Its scheme selects the migration provider; see the CLI usage for the accepted url forms. */
   url?: string;
   /** Dedicated shadow database; it is emptied whenever it is used. */
   shadowDatabaseUrl?: string;
@@ -40,10 +40,12 @@ interface Settings {
   url: string;
   shadowDatabaseUrl?: string;
 }
-const DEFAULT_URL = "file:./dev.db";
 async function settings(options: CommandOptions): Promise<Settings> {
   const root = resolvePath(options.cwd ?? process.cwd());
-  const url = options.url || DEFAULT_URL;
+  const url = options.url;
+  if (!url) {
+    throw new MigrationError("INVALID_URL", "Set DATABASE_URL to a supported connection url");
+  }
   if (url === options.shadowDatabaseUrl) {
     throw new MigrationError("INVALID_URL", "The shadow database url must differ from the database url");
   }

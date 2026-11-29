@@ -112,12 +112,6 @@ The six tables below are the complete public symbol set of each entrypoint; `typ
 | `type JsonInput`          | JSON column input type                                                                                                     |
 | `type JsonShape`          | JSON shape type                                                                                                            |
 | `type Schema`             | Parsed schema                                                                                                              |
-| `type Adapter`            | Adapter factory contract                                                                                                   |
-| `type RuntimeAdapter`     | Connected adapter contract                                                                                                 |
-| `type Dialect`            | SQL dialect contract used by the query compiler                                                                            |
-| `type Session`            | Leased database session                                                                                                    |
-| `type CompiledSQL`        | Compiled statement                                                                                                         |
-| `type QueryResult`        | Statement result                                                                                                           |
 | `type Capabilities`       | Per-adapter feature flags                                                                                                  |
 | `type TransactionOptions` | Transaction `maxWait`, `timeout` and isolation settings                                                                    |
 | `type IsolationLevel`     | Supported isolation levels                                                                                                 |
@@ -151,53 +145,22 @@ The six tables below are the complete public symbol set of each entrypoint; `typ
 
 ### `@ofis/tsorm/migrations`
 
-| Symbol                   | Description                                 |
-| ------------------------ | ------------------------------------------- |
-| `migrate`                | Create and apply a migration                |
-| `deploy`                 | Apply pending migrations                    |
-| `status`                 | Report applied and pending migrations       |
-| `resolve`                | Mark a migration applied or rolled back     |
-| `diff`                   | Diff two sources                            |
-| `push`                   | Push a schema directly to the database      |
-| `MigrationError`         | Migration error carrying a `code`           |
-| `type Prompter`          | Confirmation callback for interactive steps |
-| `type CommandOptions`    | Options shared by the migration functions   |
-| `type MigrateResult`     | Result of `migrate`                         |
-| `type StatusResult`      | Result of `status`                          |
-| `type DiffSource`        | Source selector for `diff`                  |
-| `type DiffResult`        | Result of `diff`                            |
-| `type SchemaDiff`        | Structural schema difference                |
-| `type MigrationProvider` | Database-specific migration provider        |
-
-<!-- exports:sqlite -->
-
-### `@ofis/tsorm/adapters/sqlite`
-
-| Symbol               | Description                         |
-| -------------------- | ----------------------------------- |
-| `sqlite`             | Create a SQLite adapter             |
-| `sqliteSchemaSQL`    | Emit SQLite DDL for a parsed schema |
-| `type SQLiteOptions` | SQLite adapter options              |
-
-<!-- exports:mysql -->
-
-### `@ofis/tsorm/adapters/mysql`
-
-| Symbol              | Description                        |
-| ------------------- | ---------------------------------- |
-| `mysql`             | Create a MySQL/MariaDB adapter     |
-| `mysqlSchemaSQL`    | Emit MySQL DDL for a parsed schema |
-| `type MySQLOptions` | MySQL adapter options              |
-
-<!-- exports:postgres -->
-
-### `@ofis/tsorm/adapters/postgres`
-
-| Symbol                 | Description                             |
-| ---------------------- | --------------------------------------- |
-| `postgres`             | Create a PostgreSQL adapter             |
-| `postgresSchemaSQL`    | Emit PostgreSQL DDL for a parsed schema |
-| `type PostgresOptions` | PostgreSQL adapter options              |
+| Symbol                | Description                                 |
+| --------------------- | ------------------------------------------- |
+| `migrate`             | Create and apply a migration                |
+| `deploy`              | Apply pending migrations                    |
+| `status`              | Report applied and pending migrations       |
+| `resolve`             | Mark a migration applied or rolled back     |
+| `diff`                | Diff two sources                            |
+| `push`                | Push a schema directly to the database      |
+| `MigrationError`      | Migration error carrying a `code`           |
+| `type Prompter`       | Confirmation callback for interactive steps |
+| `type CommandOptions` | Options shared by the migration functions   |
+| `type MigrateResult`  | Result of `migrate`                         |
+| `type StatusResult`   | Result of `status`                          |
+| `type DiffSource`     | Source selector for `diff`                  |
+| `type DiffResult`     | Result of `diff`                            |
+| `type SchemaDiff`     | Structural schema difference                |
 
 <!-- exports:end -->
 

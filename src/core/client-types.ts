@@ -56,7 +56,7 @@ type EqualityFilter<T> = {
  * 数字、大整数和日期支持的操作符。
  * Operators of numbers, bigints and dates.
  */
-export type ComparableFilter<T> = EqualityFilter<T> & {
+type ComparableFilter<T> = EqualityFilter<T> & {
   gt?: T;
   gte?: T;
   lt?: T;
@@ -66,7 +66,7 @@ export type ComparableFilter<T> = EqualityFilter<T> & {
  * 字符串（包括枚举）支持的操作符。
  * Operators of strings, including enums.
  */
-export type StringFilter<T> = ComparableFilter<T> & {
+type StringFilter<T> = ComparableFilter<T> & {
   contains?: string;
   startsWith?: string;
   endsWith?: string;
@@ -116,12 +116,12 @@ type VirtualField<S extends Spec, K extends keyof S> = S[K] extends {
  * 对多关系过滤：部分、没有或每条关联记录匹配。
  * Filter on a to-many relation: some, none or every related record matches.
  */
-export type ListRelationFilter<W> = { some?: W; none?: W; every?: W };
+type ListRelationFilter<W> = { some?: W; none?: W; every?: W };
 /**
  * 对一关系过滤：关联记录匹配或不匹配；`null` 表示无关联记录。
  * Filter on a to-one relation: the related record matches, or not; `null` tests for none.
  */
-export type RelationFilter<W> = { is?: W | null; isNot?: W | null };
+type RelationFilter<W> = { is?: W | null; isNot?: W | null };
 /**
  * 模型过滤器。标量和 JSON 字段来自基于行的同一映射类型，
  * 因此保留 schema 顺序，无 JSON 字段的模型也不会产生空的 `& {}` 成员。
@@ -137,7 +137,7 @@ export type Where<S extends Spec, K extends keyof S> = {
   OR?: Where<S, K>[];
   NOT?: Where<S, K>;
 };
-export type Select<S extends Spec, K extends keyof S> = {
+type Select<S extends Spec, K extends keyof S> = {
   [F in keyof S[K]["row"]]?: boolean;
 } & Include<S, K>;
 type ManyRelations<S extends Spec, K extends keyof S> = {
@@ -286,7 +286,7 @@ type ProjectionInput<S extends Spec, K extends keyof S, P, I, O = undefined> =
  * conditional: while `P`, `I` and `O` are still unresolved (a method's own hover) the conditional
  * stays deferred and prints as `Result<...>`; for a concrete call it flattens to a plain object.
  */
-export type Result<S extends Spec, K extends keyof S, P, I, O = undefined> = [P] extends [undefined]
+type Result<S extends Spec, K extends keyof S, P, I, O = undefined> = [P] extends [undefined]
   ? [I] extends [undefined]
     ? Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], O>>>
     : Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], O>> & Projection<S, K, I>>
@@ -295,7 +295,7 @@ export type Result<S extends Spec, K extends keyof S, P, I, O = undefined> = [P]
  * `findMany`、`findFirst` 及其变体的参数。
  * Arguments of `findMany`, `findFirst` and their variants.
  */
-export type FindArgs<S extends Spec, K extends keyof S, P, I, O> = QueryBase<S, K> & ProjectionInput<S, K, P, I, O>;
+type FindArgs<S extends Spec, K extends keyof S, P, I, O> = QueryBase<S, K> & ProjectionInput<S, K, P, I, O>;
 /** Arguments of `findUnique` and `findUniqueOrThrow`. */
 type FindUniqueArgs<S extends Spec, K extends keyof S, P, I, O> = Omit<QueryBase<S, K>, "where"> & {
   where: S[K]["unique"];
@@ -304,7 +304,7 @@ type FindUniqueArgs<S extends Spec, K extends keyof S, P, I, O> = Omit<QueryBase
  * `create` 的参数。
  * Arguments of `create`.
  */
-export type CreateArgs<S extends Spec, K extends keyof S, P, I, O> = {
+type CreateArgs<S extends Spec, K extends keyof S, P, I, O> = {
   data: S[K]["create"];
 } & ProjectionInput<S, K, P, I, O>;
 /** Arguments of `update`. */

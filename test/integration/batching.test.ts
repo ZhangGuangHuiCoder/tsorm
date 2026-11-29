@@ -136,7 +136,7 @@ eachDatabase("statement batching", (ctx) => {
     expect(statements.length).toBe(Math.ceil(rows / Math.floor(900 / columns)));
   });
 
-  // skipDuplicates stays batched on SQLite/PostgreSQL; MySQL executes row-by-row for accurate counts
+  // skipDuplicates stays batched on PostgreSQL; MySQL executes row-by-row for accurate counts
   test("skipDuplicates stays batched where ON CONFLICT exists", async () => {
     const data = Array.from({ length: 300 }, (_, i) => {
       return { email: `s${i % 150}@x.com` };

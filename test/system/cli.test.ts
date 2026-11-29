@@ -1,9 +1,13 @@
 // CLI: behavior and exit codes for all commands (validate / generate / migrate / deploy / resolve / diff / push).
+// Offline commands run without a database; server flows iterate the reachable targets with a sandbox each.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { internalCreateClient } from "../../src/index.js";
+import { parseSchema } from "../../src/schema/index.js";
+import { sandbox, targets, type Target } from "../helpers/databases.js";
 
 const cli = new URL("../../src/cli.ts", import.meta.url).pathname;
 
@@ -39,6 +43,21 @@ function run(args: string[], env: Record<string, string> = {}, cwd = dir) {
   };
 }
 
+/** A connection URL pointing at the compose instance (same env overrides as the test helpers) with a unique database (MySQL) or schema (PostgreSQL), so reruns start from a clean state. */
+function sandboxUrl(target: Target): string {
+  const host = "127.0.0.1";
+  const name = "tsorm_readme_" + randomUUID().replaceAll("-", "");
+  if (target === "postgres") {
+    const database = process.env.PGDATABASE ?? "test_database";
+    const user = process.env.PGUSER ?? "postgres";
+    const password = encodeURIComponent(process.env.PGPASSWORD ?? "test_password");
+    return `postgresql://${user}:${password}@${host}:${Number(process.env.PGPORT ?? 5433)}/${database}?schema=${name}`;
+  }
+  const user = encodeURIComponent(process.env.MYSQL_USER ?? "root");
+  const password = encodeURIComponent(process.env.MYSQL_PASSWORD ?? "test_password");
+  return `mysql://${user}:${password}@${host}:${Number(process.env.MYSQL_PORT ?? 3307)}/${name}?allowPublicKeyRetrieval=true`;
+}
+
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "tsorm-cli-"));
   writeFileSync(join(dir, "schema.orm"), V1);
@@ -66,46 +85,55 @@ describe("cli", () => {
     expect(readFileSync(join(dir, "client.ts"), "utf8")).toContain("export type NoteRow");
   });
 
-  test("README quickstart generates client, creates tables, and executes relation writes on an empty DB", () => {
+  test("README quickstart generates client, creates tables, and executes relation writes", async () => {
     const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
     const snippets = [...readme.matchAll(/```ts\n([\s\S]*?)```/g)];
     expect(snippets).toHaveLength(2);
     const commands = [...readme.matchAll(/^(?:DATABASE_URL=(\S+) )?tsorm (.+)$/gm)];
     expect(commands).toHaveLength(2);
+    // The README documents one server database; skip when that target is unreachable (CI pins TEST_DATABASES so nothing silently skips there).
+    const documented = commands.find((command) => {
+      return command[1];
+    })![1];
+    const parsed = new URL(documented);
+    const target: Target | undefined = parsed.protocol === "postgresql:" ? "postgres" : parsed.protocol === "mysql:" || parsed.protocol === "mariadb:" ? "mysql" : undefined;
+    if (!target || !targets.includes(target)) {
+      return;
+    }
+    // Run the documented flow against the compose instance on an isolated database/schema.
+    const databaseUrl = sandboxUrl(target);
     const d = workdir();
     writeFileSync(join(d, "schema.orm"), snippets[0][1]);
-    expect(existsSync(join(d, "app.sqlite"))).toBeFalse();
-    for (const [index, command] of commands.entries()) {
-      const result = run(command[2].split(/\s+/), command[1] ? { DATABASE_URL: command[1] } : {}, d);
+    for (const [_index, command] of commands.entries()) {
+      const result = run(command[2].split(/\s+/), command[1] ? { DATABASE_URL: databaseUrl } : {}, d);
       expect(result.stderr).toBe("");
       expect(result.code).toBe(0);
-      expect(existsSync(join(d, "app.sqlite"))).toBe(index === 1);
     }
     // The temp project is wired to the current source to avoid depending on a published package or stale dist; does not alter example code or generation logic.
     const clientPath = join(d, "generated/client.ts");
     const generated = readFileSync(clientPath, "utf8");
     expect(generated).toContain('from "@ofis/tsorm"');
     const runtime = new URL("../../src/index.ts", import.meta.url).href;
-    writeFileSync(clientPath, generated.replaceAll('"@ofis/tsorm"', JSON.stringify(runtime)));
-    writeFileSync(join(d, "example.ts"), snippets[1][1]);
+    writeFileSync(clientPath, generated.replaceAll('"@ofis/tsorm"', JSON.stringify(runtime)).replaceAll(documented, databaseUrl));
+    writeFileSync(join(d, "example.ts"), snippets[1][1].replaceAll(documented, databaseUrl));
     const result = Bun.spawnSync(["bun", "example.ts"], { cwd: d, env: process.env });
     expect(result.stderr.toString()).toBe("");
     expect(result.exitCode).toBe(0);
     expect(result.stdout.toString()).toContain("alice@example.com");
     expect(result.stdout.toString()).toContain("posts:");
-    // Note: not using readOnly because Bun's node:sqlite has a WAL checkpoint + readOnly bug
-    // ("unable to open database file" on prepare after WAL checkpoint), while Node.js handles it correctly.
-    const db = new DatabaseSync(join(d, "app.sqlite"));
+    // Verify through the ORM itself: the relation write landed with the expected author.
+    const db = internalCreateClient(parseSchema(snippets[0][1]), { connection: databaseUrl });
     try {
-      expect(db.prepare('SELECT u.email, p.title FROM "User" u JOIN "Post" p ON p."authorId" = u.id').all()).toEqual([{ email: "alice@example.com", title: "Hello" }]);
+      const posts = await db.post.findMany({ include: { author: true } });
+      expect(posts).toMatchObject([{ title: "Hello", author: { email: "alice@example.com" } }]);
     } finally {
-      db.close();
+      await db.$close();
     }
-  });
+  }, 60000);
 
   // diff --from empty prints table DDL
   test("diff --from empty prints DDL", () => {
-    const result = run(["diff", "--from", "empty"]);
+    const result = run(["diff", "--from", "empty"], { DATABASE_URL: "postgresql://u:p@localhost/app" });
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('CREATE TABLE "Note"');
   });
@@ -119,14 +147,14 @@ describe("cli", () => {
   // Boolean flags do not accept explicit assignment
   test.each(["--force=false", "--reset=false"])("rejects assigned boolean flags: %s", (flag) => {
     const result = Bun.spawnSync(["bun", cli, "push", flag], {
-      env: { ...process.env, CI: "1", DATABASE_URL: "file::memory:" },
+      env: { ...process.env, CI: "1", DATABASE_URL: "postgresql://u:p@localhost/app" },
     });
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr.toString()).toContain("does not accept a value");
   });
 });
 
-describe("cli migrations", () => {
+describe("cli usage", () => {
   // --help / -h prints usage; no command prints usage with exit code 1; --help after a command prints subcommand help
   test("--help prints usage", () => {
     const help = run(["--help"]);
@@ -149,88 +177,6 @@ describe("cli migrations", () => {
     expect(run(["--help"], { LANG: "C.UTF-8" }).code).toBe(0);
   });
 
-  // migrate reads DATABASE_URL to create the DB and apply migrations; --create-only only generates, deploy applies them
-  test("migrate reads DATABASE_URL and deploy applies pending migrations", async () => {
-    const d = workdir();
-    const env = { DATABASE_URL: "file:./app.db" };
-    expect(run(["migrate", "--name", "init"], env, d).code).toBe(0);
-    expect(existsSync(join(d, "app.db"))).toBeTrue();
-    expect(
-      readdirSync(join(d, "migrations")).filter((f) => {
-        return f.endsWith(".sql");
-      }),
-    ).toHaveLength(1);
-    writeFileSync(join(d, "schema.orm"), V2);
-    // Migration filenames are second-level timestamps; wait one second before generating consecutive migrations
-    await Bun.sleep(1100);
-    expect(run(["migrate", "--create-only"], env, d).code).toBe(0);
-    const pending = run(["deploy", "--check"], env, d);
-    expect(pending.code).toBe(1);
-    expect(pending.stdout).toContain("not yet been applied");
-    expect(run(["deploy"], env, d).code).toBe(0);
-    expect(run(["deploy", "--check"], env, d).code).toBe(0);
-    expect(run(["diff", "--check"], env, d).code).toBe(0);
-  });
-
-  // diff --check exits 2 when the schema is ahead of migrations, exits 0 when they match
-  test("diff --check exits 2 when the schema is ahead of the migrations", () => {
-    const d = workdir();
-    const env = { DATABASE_URL: "file:./drift.db" };
-    expect(run(["migrate"], env, d).code).toBe(0);
-    expect(run(["diff", "--check"], env, d).code).toBe(0);
-    writeFileSync(join(d, "schema.orm"), V2);
-    expect(run(["diff", "--check"], env, d).code).toBe(2);
-  });
-
-  // In non-interactive environments, migrate --reset reports NON_INTERACTIVE; --force skips confirmation
-  test("migrate --reset needs --force outside a terminal", () => {
-    const d = workdir();
-    const env = { DATABASE_URL: "file:./reset.db", CI: "1" };
-    expect(run(["migrate"], env, d).code).toBe(0);
-    const denied = run(["migrate", "--reset"], env, d);
-    expect(denied.code).toBe(1);
-    expect(denied.stderr).toContain("Error: NON_INTERACTIVE");
-    expect(run(["migrate", "--reset", "--force"], env, d).code).toBe(0);
-  });
-
-  // resolve --applied baselines an existing database; missing arguments report VALIDATION
-  test("resolve --applied baselines an existing database", () => {
-    const d = workdir();
-    const env = { DATABASE_URL: "file:./baseline.db" };
-    expect(run(["push"], env, d).code).toBe(0);
-    const ddl = run(["diff", "--from", "empty"], env, d);
-    expect(ddl.code).toBe(0);
-    mkdirSync(join(d, "migrations"));
-    writeFileSync(join(d, "migrations", "00000000000000_init.sql"), ddl.stdout);
-    const marked = run(["resolve", "--applied", "00000000000000_init"], env, d);
-    expect(marked.code).toBe(0);
-    expect(marked.stdout).toContain("marked as applied");
-    expect(run(["deploy", "--check"], env, d).code).toBe(0);
-    expect(run(["resolve"], env, d).code).toBe(1);
-  });
-
-  // push syncs the schema directly; repeated runs report that it is already in sync
-  test("push syncs the database directly", () => {
-    const d = workdir();
-    const env = { DATABASE_URL: "file:./push.db" };
-    const first = run(["push"], env, d);
-    expect(first.code).toBe(0);
-    expect(first.stdout).toContain("now in sync with your schema");
-    const second = run(["push"], env, d);
-    expect(second.code).toBe(0);
-    expect(second.stdout).toContain("already in sync with the schema");
-  });
-
-  // --schema specifies the schema file; migrations directory is placed next to it
-  test("--schema places migrations next to the schema file", () => {
-    const d = workdir();
-    mkdirSync(join(d, "sub"));
-    writeFileSync(join(d, "sub", "schema.orm"), V1);
-    const env = { DATABASE_URL: "file:./app.db" };
-    expect(run(["migrate", "--schema", "sub/schema.orm"], env, d).code).toBe(0);
-    expect(existsSync(join(d, "sub", "migrations"))).toBeTrue();
-  });
-
   // Missing values and invalid --from sources error immediately
   test("missing values and invalid sources are rejected", () => {
     const missing = run(["migrate", "--name"]);
@@ -241,3 +187,119 @@ describe("cli migrations", () => {
     expect(from.stderr).toContain("--from must be");
   });
 });
+
+// Server flows: one sandbox per test, DATABASE_URL points at it.
+for (const target of targets) {
+  describe(`cli server flows [${target}]`, () => {
+    // migrate reads DATABASE_URL to create the DB and apply migrations; --create-only only generates, deploy applies them
+    test("migrate reads DATABASE_URL and deploy applies pending migrations", async () => {
+      const box = await sandbox(target);
+      const d = workdir();
+      try {
+        const env = { DATABASE_URL: box.url };
+        expect(run(["migrate", "--name", "init"], env, d).code).toBe(0);
+        expect(
+          readdirSync(join(d, "migrations")).filter((f) => {
+            return f.endsWith(".sql");
+          }),
+        ).toHaveLength(1);
+        writeFileSync(join(d, "schema.orm"), V2);
+        // Migration filenames are second-level timestamps; wait one second before generating consecutive migrations
+        await Bun.sleep(1100);
+        expect(run(["migrate", "--create-only"], env, d).code).toBe(0);
+        const pending = run(["deploy", "--check"], env, d);
+        expect(pending.code).toBe(1);
+        expect(pending.stdout).toContain("not yet been applied");
+        expect(run(["deploy"], env, d).code).toBe(0);
+        expect(run(["deploy", "--check"], env, d).code).toBe(0);
+        expect(run(["diff", "--check"], env, d).code).toBe(0);
+      } finally {
+        await box.dispose();
+      }
+    });
+
+    // diff --check exits 2 when the schema is ahead of migrations, exits 0 when they match
+    test("diff --check exits 2 when the schema is ahead of the migrations", async () => {
+      const box = await sandbox(target);
+      const d = workdir();
+      try {
+        const env = { DATABASE_URL: box.url };
+        expect(run(["migrate"], env, d).code).toBe(0);
+        expect(run(["diff", "--check"], env, d).code).toBe(0);
+        writeFileSync(join(d, "schema.orm"), V2);
+        expect(run(["diff", "--check"], env, d).code).toBe(2);
+      } finally {
+        await box.dispose();
+      }
+    });
+
+    // In non-interactive environments, migrate --reset reports NON_INTERACTIVE; --force skips confirmation
+    test("migrate --reset needs --force outside a terminal", async () => {
+      const box = await sandbox(target);
+      const d = workdir();
+      try {
+        const env = { DATABASE_URL: box.url, CI: "1" };
+        expect(run(["migrate"], env, d).code).toBe(0);
+        const denied = run(["migrate", "--reset"], env, d);
+        expect(denied.code).toBe(1);
+        expect(denied.stderr).toContain("Error: NON_INTERACTIVE");
+        expect(run(["migrate", "--reset", "--force"], env, d).code).toBe(0);
+      } finally {
+        await box.dispose();
+      }
+    });
+
+    // resolve --applied baselines an existing database; missing arguments report VALIDATION
+    test("resolve --applied baselines an existing database", async () => {
+      const box = await sandbox(target);
+      const d = workdir();
+      try {
+        const env = { DATABASE_URL: box.url };
+        expect(run(["push"], env, d).code).toBe(0);
+        const ddl = run(["diff", "--from", "empty"], env, d);
+        expect(ddl.code).toBe(0);
+        mkdirSync(join(d, "migrations"));
+        writeFileSync(join(d, "migrations", "00000000000000_init.sql"), ddl.stdout);
+        const marked = run(["resolve", "--applied", "00000000000000_init"], env, d);
+        expect(marked.code).toBe(0);
+        expect(marked.stdout).toContain("marked as applied");
+        expect(run(["deploy", "--check"], env, d).code).toBe(0);
+        expect(run(["resolve"], env, d).code).toBe(1);
+      } finally {
+        await box.dispose();
+      }
+    });
+
+    // push syncs the schema directly; repeated runs report that it is already in sync
+    test("push syncs the database directly", async () => {
+      const box = await sandbox(target);
+      const d = workdir();
+      try {
+        const env = { DATABASE_URL: box.url };
+        const first = run(["push"], env, d);
+        expect(first.code).toBe(0);
+        expect(first.stdout).toContain("now in sync with your schema");
+        const second = run(["push"], env, d);
+        expect(second.code).toBe(0);
+        expect(second.stdout).toContain("already in sync with the schema");
+      } finally {
+        await box.dispose();
+      }
+    });
+
+    // --schema specifies the schema file; migrations directory is placed next to it
+    test("--schema places migrations next to the schema file", async () => {
+      const box = await sandbox(target);
+      const d = workdir();
+      try {
+        mkdirSync(join(d, "sub"));
+        writeFileSync(join(d, "sub", "schema.orm"), V1);
+        const env = { DATABASE_URL: box.url };
+        expect(run(["migrate", "--schema", "sub/schema.orm"], env, d).code).toBe(0);
+        expect(existsSync(join(d, "sub", "migrations"))).toBeTrue();
+      } finally {
+        await box.dispose();
+      }
+    });
+  });
+}

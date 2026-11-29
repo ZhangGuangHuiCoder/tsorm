@@ -1,6 +1,3 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sql, type Logger } from "@ofis/tsorm";
 import { push } from "@ofis/tsorm/migrations";
@@ -15,18 +12,15 @@ const logger: Logger = (event) => {
   }
 };
 
-/** 连接 compose.yaml 的本地实例；SQLite 使用临时文件，建表与客户端共用同一个库。 */
+/** 连接 compose.yaml 的本地实例，建表与客户端共用同一个库。 */
 function target(database: string): string {
-  if (database === "sqlite") {
-    return "file:" + join(mkdtempSync(join(tmpdir(), "tsorm-demo-")), "demo.sqlite");
-  }
   const urls: Record<string, string> = {
     mysql: "mysql://root:test_password@127.0.0.1:3307/test_database?allowPublicKeyRetrieval=true",
     pgsql: "postgresql://postgres:test_password@127.0.0.1:5433/test_database",
   };
   const url = urls[database];
   if (!url) {
-    throw new Error("Use bun run example <sqlite|mysql|pgsql>");
+    throw new Error("Use bun run example <mysql|pgsql>");
   }
   return url;
 }

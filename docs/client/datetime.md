@@ -7,7 +7,7 @@ description: "Date semantics of datetime fields: Date objects in and out, and ho
 A `datetime` or `timestamp` field is an **instant**. The ORM reads and writes `Date` objects, so no timezone option exists and no output format has to be chosen.
 
 ```ts
-const db = createClient({ connection: "file:./app.sqlite" });
+const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" });
 
 const user = await db.user.create({
   data: { email: "time@example.com", createdAt: new Date() },
@@ -44,10 +44,10 @@ model Event {
 }
 ```
 
-| Configuration | SQLite    | MySQL / MariaDB | PostgreSQL                    |
-| ------------- | --------- | --------------- | ----------------------------- |
-| `datetime`    | `TEXT`    | `DATETIME(3)`   | `TIMESTAMP(3) WITH TIME ZONE` |
-| `timestamp`   | `INTEGER` | `BIGINT`        | `BIGINT`                      |
+| Configuration | MySQL / MariaDB | PostgreSQL                    |
+| ------------- | --------------- | ----------------------------- |
+| `datetime`    | `DATETIME(3)`   | `TIMESTAMP(3) WITH TIME ZONE` |
+| `timestamp`   | `BIGINT`        | `BIGINT`                      |
 
 Each database stores the instant its own way; the adapter converts in both directions, so the client only ever sees `Date`:
 
@@ -55,9 +55,8 @@ Each database stores the instant its own way; the adapter converts in both direc
 | --------------- | ------------------------------ | ----------------------------- |
 | PostgreSQL      | Absolute instant               | `TIMESTAMP(3) WITH TIME ZONE` |
 | MySQL / MariaDB | `Date` converted by the driver | `DATETIME(3)`                 |
-| SQLite          | UTC ISO text (`toISOString`)   | `TEXT`                        |
 
-MySQL `DATETIME` carries no timezone: the driver serializes and parses it using the connection `timezone` (local by default), while database defaults use the server timezone — set the connection `timezone` to the server timezone when both must agree. SQLite stores UTC ISO text (`now()` uses the same frame); PostgreSQL keeps the instant itself.
+MySQL `DATETIME` carries no timezone: the driver serializes and parses it using the connection `timezone` (local by default), while database defaults use the server timezone — set the connection `timezone` to the server timezone when both must agree. PostgreSQL keeps the instant itself.
 
 Explicit datetime foreign keys use the target key's storage configuration; implicit foreign keys inherit it.
 
@@ -72,7 +71,7 @@ The following sources of time come from the database, not from the ORM:
 - Database defaults when a native `INSERT` omits the field
 - Database defaults used to backfill during migrations
 
-They agree with the ORM only when the timezone frames line up: PostgreSQL and SQLite always do; MySQL needs the connection `timezone` set to the server timezone.
+They agree with the ORM only when the timezone frames line up: PostgreSQL always does; MySQL needs the connection `timezone` set to the server timezone.
 :::
 
 ## Next Steps

@@ -54,7 +54,7 @@ await db.$transaction(async (tx) => {
 模板插值用于绑定数据值；表名和列名使用静态 SQL。
 :::
 
-- **标识符**：引号由调用方按数据库方言书写。SQLite 和 PostgreSQL 使用双引号，MySQL 使用反引号。
+- **标识符**：引号由调用方按数据库方言书写。PostgreSQL 使用双引号，MySQL 使用反引号。
 - **结果类型**：结果不经过模型解码，声明的类型也不做运行时校验；bigint 值由适配器规范化为字符串，`datetime`、JSON 等遵循适配器的解析设置。
 - **`Date` 参数**：按时间点编码，见[日期与时区](./datetime.md)。
 - **写入保护与软删除**：原生 SQL 不应用模型可见性、非空 `where` 检查或 `maxAffected`；请自行提供并校验条件。

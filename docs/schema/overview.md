@@ -44,7 +44,7 @@ model Token {
 | `json<T>`              | Typed JSON, see [Typed JSON](./json.md)                                                                            |
 | `bytes`                | Binary data, read and written as `Uint8Array`                                                                      |
 
-A `?` after the field name makes it nullable; without an explicit default it defaults to `NULL`. Physical type mappings are listed in [Type Mapping](../databases/overview.md#type-mapping). Values beyond a declared decimal precision or scale raise `VALIDATION`; without `(p, s)` only database limits apply (MySQL `DECIMAL(65,30)`, SQLite NUMERIC affinity is approximate).
+A `?` after the field name makes it nullable; without an explicit default it defaults to `NULL`. Physical type mappings are listed in [Type Mapping](../databases/overview.md#type-mapping). Values beyond a declared decimal precision or scale raise `VALIDATION`; without `(p, s)` only database limits apply (MySQL `DECIMAL(65,30)`).
 
 ### Why `string` Defaults to 191
 

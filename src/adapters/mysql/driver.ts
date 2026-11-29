@@ -21,7 +21,7 @@ export const quoteMysqlIdentifier = (name: string) => {
  * URL 携带的 mariadb 驱动选项；授权部分由适配器固定。
  * mariadb driver options carried by the URL; the authority is fixed by the adapter.
  */
-export interface MysqlConnectionOptions {
+interface MysqlConnectionOptions {
   [driverOption: string]: any;
   host: string;
   port: number;
@@ -34,7 +34,7 @@ export interface MysqlConnectionOptions {
  * 解析后的 MySQL URL：适配器从 `url` 读取连接池设置，并使用 `options` 连接。
  * A parsed MySQL URL: the adapter reads the pool settings from `url` and connects with `options`.
  */
-export interface MySQLConnection {
+interface MySQLConnection {
   url: URL;
   options: MysqlConnectionOptions;
 }
@@ -76,7 +76,7 @@ export function mysqlConnection(value: unknown): MySQLConnection {
  * mariadb 连接池参数，名称与驱动完全一致；`idleTimeout` 单位为秒。
  * mariadb pool parameters, named exactly as the driver names them; `idleTimeout` is in seconds.
  */
-export interface MariadbPoolSizing {
+interface MariadbPoolSizing {
   connectionLimit?: number;
   minimumIdle?: number;
   acquireTimeout?: number;

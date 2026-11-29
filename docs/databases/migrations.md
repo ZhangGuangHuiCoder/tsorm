@@ -4,20 +4,22 @@ description: Manage database schema with migrate, deploy, resolve, diff, and pus
 
 # Versioned Migrations
 
-Supports SQLite, MySQL / MariaDB, and PostgreSQL; migrations are plain SQL files. Development detects hand-edited databases, and a failed migration blocks later deploys. Flags: [CLI Options](../reference/cli/options.md).
+Supports MySQL / MariaDB and PostgreSQL; migrations are plain SQL files. Development detects hand-edited databases, and a failed migration blocks later deploys. Flags: [CLI Options](../reference/cli/options.md).
 
 ## Quick Start
 
-No configuration needed; defaults are `schema.orm` and the SQLite database `dev.db`:
+Set `DATABASE_URL` to the target database; `schema.orm` is the default model file:
 
 ```bash
+export DATABASE_URL=postgresql://postgres:test_password@127.0.0.1:5432/app
+
 tsorm migrate          # Development: generate and apply a migration
 tsorm deploy           # Release: apply pending migrations
 ```
 
 ## Defaults
 
-`schema.orm`, `file:./dev.db`, and a `migrations/` directory beside the schema file. Override with `DATABASE_URL` and `--schema`; see [Options & Behavior](../reference/cli/options.md).
+`DATABASE_URL`, `schema.orm`, and a `migrations/` directory beside the schema file. Override the model file with `--schema`; see [Options & Behavior](../reference/cli/options.md).
 
 ## migrate
 
@@ -69,7 +71,6 @@ Repairs history after a failed migration; it never executes migration SQL. Repai
 
 | Database        | Failure boundary                                                                                                                          |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| SQLite          | The executor wraps each migration in a transaction and checks foreign keys before commit; leave transaction control to the executor.      |
 | PostgreSQL      | A script is sent as one multi-statement query, using an implicit transaction unless the script introduces its own transaction boundaries. |
 | MySQL / MariaDB | DDL commits implicitly. Changes made before a failure may remain; inspect and complete or undo them manually.                             |
 
@@ -159,7 +160,6 @@ Cleared on every use and must be dedicated to migrations: MySQL / MariaDB need a
 
 | Database   | Default behavior                                                         | Permission required                 |
 | ---------- | ------------------------------------------------------------------------ | ----------------------------------- |
-| SQLite     | Uses an in-memory database                                               | None                                |
 | PostgreSQL | Creates `tsorm_shadow_db_<random>` on the same server, dropped after use | `CREATEDB` or superuser             |
 | MySQL      | Same as above                                                            | Create and drop database privileges |
 
@@ -168,7 +168,6 @@ Without create-database permission, set `SHADOW_DATABASE_URL` to a dedicated emp
 ## Design Notes
 
 - **Target schema**: the models' DDL runs against the shadow database and the schema is read back, so comparisons are normalized by the database itself.
-- **SQLite transactions**: each migration runs in a transaction; scripts must not use `BEGIN`/`COMMIT`. Table rebuilds preserve the `AUTOINCREMENT` high-water mark.
 
 ## Programmatic API
 

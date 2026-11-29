@@ -70,13 +70,13 @@ ORM 定义三种错误类型，前两种通过错误码区分原因；应用回�
 
 ### 连接与初始化
 
-| 错误码               | 说明                                 |
-| -------------------- | ------------------------------------ |
-| `CLIENT_CLOSED`      | 客户端已关闭，或 SQLite 连接已不可用 |
-| `UNSUPPORTED_SERVER` | 服务器版本低于最低要求               |
-| `DATABASE_NOT_EMPTY` | `deploy` 的目标不为空且没有基线      |
-| `SCHEMA_NOT_FOUND`   | PostgreSQL 的目标 schema 不存在      |
-| `DATABASE_ERROR`     | 其他未归类的数据库错误               |
+| 错误码               | 说明                            |
+| -------------------- | ------------------------------- |
+| `CLIENT_CLOSED`      | 客户端已关闭                    |
+| `UNSUPPORTED_SERVER` | 服务器版本低于最低要求          |
+| `DATABASE_NOT_EMPTY` | `deploy` 的目标不为空且没有基线 |
+| `SCHEMA_NOT_FOUND`   | PostgreSQL 的目标 schema 不存在 |
+| `DATABASE_ERROR`     | 其他未归类的数据库错误          |
 
 由首次数据库操作抛出，连接也在此时建立；`createClient` 本身不连接。表中的 `DATABASE_NOT_EMPTY` 实际由迁移命令以 `MigrationError` 抛出（见[执行](#执行)），而非客户端查询——此处保留是因为迁移命令常在客户端启动时调用。
 
@@ -118,7 +118,6 @@ ORM 定义三种错误类型，前两种通过错误码区分原因；应用回�
 | `FAILED_MIGRATIONS`       | 存在失败迁移，请先修复后继续部署                 |
 | `MIGRATION_FAILED`        | 迁移执行失败，详情写入历史表的 `logs`            |
 | `SHADOW_MIGRATION_FAILED` | 迁移无法在影子库中正常执行                       |
-| `FOREIGN_KEY_CHECK`       | SQLite 脚本执行后存在外键违规，已回滚            |
 | `UNEXECUTABLE_MIGRATION`  | 变更在现有数据上无法执行                         |
 | `DATA_LOSS`               | `push` 会丢失数据，需要 `--force`                |
 | `NON_INTERACTIVE`         | 需要确认，但当前环境不是交互终端；可加 `--force` |

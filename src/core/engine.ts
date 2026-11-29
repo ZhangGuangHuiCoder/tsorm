@@ -435,7 +435,7 @@ export class Engine extends StatementCompiler {
       };
       if (!r.many) {
         for (const op of ["create", "connect", "connectOrCreate"]) {
-          if (ops[op] !== undefined && Array.isArray(ops[op])) {
+          if (Array.isArray(ops[op])) {
             fail("Single relation takes one record");
           }
         }

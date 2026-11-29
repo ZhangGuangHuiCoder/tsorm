@@ -49,21 +49,20 @@ await db.$transaction(
 | `maxWait`        | ms   | Maximum time to acquire a connection; exceeding it raises `TRANSACTION_MAX_WAIT` |
 | `timeout`        | ms   | Transaction work-time budget; exceeding it raises `TRANSACTION_TIMEOUT`          |
 
-Both are unset by default: connection acquisition waits until one is free, and the transaction has no time budget. The timeout keeps running while queued statements finish after the callback returns; after `timeout` the transaction rejects new work and rolls back, with MySQL and PostgreSQL trying to cancel the running statement over a separate connection (`KILL QUERY` / `pg_cancel_backend`), best effort only. Cleanup still waits for in-flight operations, so `timeout` is not a strict wall-clock bound, and synchronous SQLite statements cannot be interrupted by a timer.
+Both are unset by default: connection acquisition waits until one is free, and the transaction has no time budget. The timeout keeps running while queued statements finish after the callback returns; after `timeout` the transaction rejects new work and rolls back, with MySQL and PostgreSQL trying to cancel the running statement over a separate connection (`KILL QUERY` / `pg_cancel_backend`), best effort only. Cleanup still waits for in-flight operations, so `timeout` is not a strict wall-clock bound.
 
 ## Isolation Levels
 
-| Isolation level   | SQLite    | MySQL / MariaDB | PostgreSQL |
-| ----------------- | --------- | --------------- | ---------- |
-| `read committed`  | Rejected  | Supported       | Supported  |
-| `repeatable read` | Rejected  | Supported       | Supported  |
-| `serializable`    | Supported | Supported       | Supported  |
+| Isolation level   | MySQL / MariaDB | PostgreSQL |
+| ----------------- | --------------- | ---------- |
+| `read committed`  | Supported       | Supported  |
+| `repeatable read` | Supported       | Supported  |
+| `serializable`    | Supported       | Supported  |
 
 Unsupported levels raise `UNSUPPORTED_CAPABILITY` before the transaction starts. Behavior when omitted:
 
 | Database   | Server behavior when the level is omitted | Can `findManyAndCount` be called   |
 | ---------- | ----------------------------------------- | ---------------------------------- |
-| SQLite     | `serializable`                            | Yes                                |
 | MySQL      | Session default (`REPEATABLE READ`)       | Yes                                |
 | PostgreSQL | Session default (`READ COMMITTED`)        | No, raises `TRANSACTION_ISOLATION` |
 
@@ -76,7 +75,7 @@ Under `READ COMMITTED`, multiple queries in the same transaction may see differe
 - **Serial execution**: operations started concurrently within one transaction are queued and run serially; the transaction waits for queued operations before committing.
 - **Rollback only after failure**: once any database operation fails, the transaction can only roll back even if the business code catches the error; later operations raise `TRANSACTION_ABORTED`.
 - **Error passthrough, no reuse**: callback errors are preserved as-is; using `tx` after the transaction ends raises `TRANSACTION_CLOSED`.
-- **Rollback failure**: if `ROLLBACK` itself fails, MySQL and PostgreSQL discard the connection instead of returning it to the pool; SQLite marks its single connection unusable, and later requests raise `CLIENT_CLOSED`.
+- **Rollback failure**: if `ROLLBACK` itself fails, MySQL and PostgreSQL discard the connection instead of returning it to the pool.
 
 ## Nested Transactions
 

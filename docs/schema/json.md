@@ -53,7 +53,6 @@ On read, both map to JavaScript `null`.
 
 | Database        | Physical type | Description                                                                 |
 | --------------- | ------------- | --------------------------------------------------------------------------- |
-| SQLite          | `TEXT`        | Validated by a `CHECK` constraint using `json_valid`                        |
 | MySQL / MariaDB | `JSON`        | The adapter pins `autoJsonMap: false`; a `connection` setting is overridden |
 | PostgreSQL      | `JSONB`       | Query-level text parsing avoids confusing JSON strings with raw JSON text   |
 

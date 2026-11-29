@@ -64,7 +64,7 @@ await db.post.findMany({
 | `AND: []`       | 恒为真                             |
 | `OR: []`        | 恒为假                             |
 
-`contains`、`startsWith` 和 `endsWith` 通过 `LIKE` 实现并自动转义字面量；大小写是否敏感取决于数据库和排序规则，详见[仍然存在的差异](../databases/overview.md#仍然存在的差异)。字符串条件加 `mode: 'insensitive'` 后不区分大小写；模式匹配在 PostgreSQL 上用 `ILIKE`，其他数据库用 `LOWER()`（SQLite 只转换 ASCII 字母）。
+`contains`、`startsWith` 和 `endsWith` 通过 `LIKE` 实现并自动转义字面量；大小写是否敏感取决于数据库和排序规则，详见[仍然存在的差异](../databases/overview.md#仍然存在的差异)。字符串条件加 `mode: 'insensitive'` 后不区分大小写；模式匹配在 PostgreSQL 上用 `ILIKE`，MySQL / MariaDB 用 `LOWER()`。
 
 ### JSON 字段
 
@@ -235,7 +235,7 @@ const { data, total } = await db.account.findManyAndCount({
 });
 ```
 
-`total` 应用相同的 `where`、软删除可见性和 `distinct`；`cursor`、`skip`、`take` 和投影不影响它。单独调用时开启快照事务（SQLite 用 deferred `BEGIN`，MySQL 和 PostgreSQL 用 `repeatable read` 只读事务），在已有事务中则复用，但隔离级别为 `read committed` 时会报 `TRANSACTION_ISOLATION`，因为无法保证两次读取一致。详见[事务](./transactions.md#隔离级别)。
+`total` 应用相同的 `where`、软删除可见性和 `distinct`；`cursor`、`skip`、`take` 和投影不影响它。单独调用时开启 `repeatable read` 只读快照事务，在已有事务中则复用，但隔离级别为 `read committed` 时会报 `TRANSACTION_ISOLATION`，因为无法保证两次读取一致。详见[事务](./transactions.md#隔离级别)。
 
 ## 下一步
 

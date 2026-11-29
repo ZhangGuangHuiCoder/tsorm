@@ -29,7 +29,7 @@ Options:
   --force           Skip confirmations and accept data loss
 
 Environment:
-  DATABASE_URL          Default file:./dev.db; also postgresql://... or mysql://...
+  DATABASE_URL          Required: postgresql://... or mysql://...
   SHADOW_DATABASE_URL   Optional shadow database for MySQL and PostgreSQL`;
 
 const usageZh = `用法: tsorm <命令> [选项]
@@ -54,7 +54,7 @@ const usageZh = `用法: tsorm <命令> [选项]
   --force           跳过确认，接受数据丢失
 
 环境变量:
-  DATABASE_URL          默认 file:./dev.db；也支持 postgresql://... 或 mysql://...
+  DATABASE_URL          必填：postgresql://... 或 mysql://...
   SHADOW_DATABASE_URL   MySQL 和 PostgreSQL 的可选影子库`;
 
 /** Help follows the system locale; command output and error codes stay English. */

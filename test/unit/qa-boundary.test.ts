@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { isDeepStrictEqual } from "node:util";
 import { parseSchema, type Column, type Table } from "../../src/schema/index.js";
-import { decode, decodeNormalizedRow, encodeJson, type JsonDefinition } from "../../src/shared/index.js";
+import { decode, encodeJson, type JsonDefinition } from "../../src/shared/index.js";
 
 type Outcome = { ok: true; value: unknown } | { ok: false; code?: string; message?: string };
 const outcome = (fn: () => unknown): Outcome => {
@@ -60,37 +60,28 @@ describe("JSON property validation boundaries", () => {
   });
 });
 
-describe("SQLite single-pass decoding boundaries", () => {
+describe("row decoding boundaries", () => {
   test("integer milliseconds in timestamp columns decode to Date", () => {
     const row = { id: 1, createdAt: 1704067200000 };
-    expect(decodeNormalizedRow(tsTable, structuredClone(row)).createdAt).toEqual(new Date(1704067200000));
+    expect(decode(tsTable, structuredClone(row)).createdAt).toEqual(new Date(1704067200000));
   });
 
   test("ultra-long integer string decimals reuse scale for padding", () => {
     const row = { id: 1, score: 1, count: 1, amount: "123456789012345678901234567890", big: 1n, createdAt: null };
-    expect(decodeNormalizedRow(base, structuredClone(row)).amount).toBe("123456789012345678901234567890.00");
+    expect(decode(base, structuredClone(row)).amount).toBe("123456789012345678901234567890.00");
   });
 
   test("negative zero is normalized to positive zero", () => {
     const row = { id: 1, score: -0, count: 1, amount: "1", big: 1n, createdAt: null };
-    const result = decodeNormalizedRow(base, structuredClone(row));
+    const result = decode(base, structuredClone(row));
     expect(Object.is(result.score, 0)).toBe(true);
   });
 
-  test("bigint in number columns is normalized by safeInteger", () => {
-    const row = { id: 1, score: 5n, count: 2, amount: "1", big: 3n, createdAt: null };
-    expect(decodeNormalizedRow(base, structuredClone(row)).score).toBe(5);
-  });
-
-  test("decode and decodeNormalizedRow do not mutate their inputs", () => {
+  test("decode does not mutate its inputs", () => {
     const row = { id: 1, score: 1, count: 1, amount: "1", big: 1n, createdAt: ISO };
     const original = structuredClone(row);
-    const decoded = decode(base, row, "inlineDates");
+    const decoded = decode(base, row);
     expect(decoded).not.toBe(row);
     expect(isDeepStrictEqual(row, original)).toBe(true);
-    const sqliteRow = { ...row };
-    const sqliteOriginal = structuredClone(sqliteRow);
-    expect(decodeNormalizedRow(base, sqliteRow)).not.toBe(sqliteRow);
-    expect(isDeepStrictEqual(sqliteRow, sqliteOriginal)).toBe(true);
   });
 });

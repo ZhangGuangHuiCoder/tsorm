@@ -91,6 +91,25 @@ for (const target of targets) {
 }
 
 eachDatabase("review regressions", (ctx) => {
+  // Composite primary keys: single and bulk updates reject primary key changes and retain data
+  test("single and bulk updates reject primary key changes and retain data", async () => {
+    const box = await sandbox(ctx.target);
+    const schema = parseSchema("model Member {\n team: string\n email: string\n level: int = 1\n @@id(team, email)\n}");
+    const db = createClient(schema, { adapter: box.adapter(schema) });
+    try {
+      const where: any = { team: "core", email: "a@example.com" };
+      await db.member.create({ data: where });
+      await expect(db.member.update({ where, data: { team: "other" } })).rejects.toMatchObject({
+        code: "VALIDATION",
+      });
+      await expect(db.member.updateMany({ where: { team: "core" } as any, data: { email: "b@example.com" } })).rejects.toMatchObject({ code: "VALIDATION" });
+      expect(await db.member.findUnique({ where })).toMatchObject({ ...where, level: 1 });
+    } finally {
+      await db.$close();
+      await box.dispose();
+    }
+  });
+
   test("decimal aggregate HAVING supports a sum wider than its source column", async () => {
     await ctx.db.product.createMany({
       data: [

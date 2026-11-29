@@ -18,7 +18,7 @@ export interface DbColumn {
   /** Column comment, when the database stores one. */
   comment?: string;
 }
-export interface DbConstraint {
+interface DbConstraint {
   name: string;
   columns: string[];
   /** Canonical definition used both for comparison and rendering. */
@@ -27,11 +27,11 @@ export interface DbConstraint {
 export interface DbIndex extends DbConstraint {
   unique: boolean;
 }
-export interface DbForeignKey extends DbConstraint {
+interface DbForeignKey extends DbConstraint {
   table: string;
   references: string[];
 }
-export interface DbCheck {
+interface DbCheck {
   name: string;
   column?: string;
   expression: string;

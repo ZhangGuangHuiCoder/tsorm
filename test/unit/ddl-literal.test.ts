@@ -1,11 +1,10 @@
-// DDL literal escaping and dialect differences: single quotes must be doubled, null and boolean are written differently across the three databases,
-// defaults, enum constraints and comments share the same escaping across all three rendering paths.
+// DDL literal escaping and dialect differences: single quotes must be doubled, null and boolean are written differently across the databases,
+// defaults, enum constraints and comments share the same escaping across all rendering paths.
 import { describe, expect, test } from "bun:test";
 import { literal } from "../../src/shared/index.js";
 import { postgresLiteral } from "../../src/adapters/postgres/driver.js";
 import { mysqlSchemaSQL } from "../../src/adapters/mysql/index.js";
 import { postgresSchemaSQL } from "../../src/adapters/postgres/index.js";
-import { sqliteSchemaSQL } from "../../src/adapters/sqlite/index.js";
 import { parseSchema } from "../../src/schema/index.js";
 
 describe("literal", () => {
@@ -66,21 +65,14 @@ model Note {
     expect(sql).toContain("IS '表注释里有引号'");
   });
 
-  test("SQLite closes quotes in defaults and checks", () => {
-    const sql = sqliteSchemaSQL(schema).join("\n");
-    expect(sql).toContain("DEFAULT 'O''Brien'");
-    expect(sql).toContain("CHECK (\"status\" IN ('it''s','ok'))");
-  });
-
   test("boolean defaults follow each dialect", () => {
     expect(mysqlSchemaSQL(schema).join("\n")).toContain("DEFAULT 1");
-    expect(sqliteSchemaSQL(schema).join("\n")).toContain("DEFAULT 1");
     expect(postgresSchemaSQL(schema).join("\n")).toContain("DEFAULT TRUE");
   });
 
   test("a quoted value cannot terminate the surrounding literal early", () => {
     // Without escaping, `DEFAULT 'O'Brien'` would close after O, and the rest would be parsed as SQL.
-    for (const sql of [mysqlSchemaSQL(schema), postgresSchemaSQL(schema), sqliteSchemaSQL(schema)]) {
+    for (const sql of [mysqlSchemaSQL(schema), postgresSchemaSQL(schema)]) {
       expect(sql.join("\n")).not.toContain("'O'Brien'");
     }
   });

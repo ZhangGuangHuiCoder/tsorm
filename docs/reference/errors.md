@@ -70,13 +70,13 @@ A database error's `cause` keeps the original driver error, which may contain se
 
 ### Connection and Initialization
 
-| Error code           | Description                                                |
-| -------------------- | ---------------------------------------------------------- |
-| `CLIENT_CLOSED`      | The client is closed, or the SQLite connection is unusable |
-| `UNSUPPORTED_SERVER` | The server version is below the minimum requirement        |
-| `DATABASE_NOT_EMPTY` | `deploy` target is not empty and has no baseline           |
-| `SCHEMA_NOT_FOUND`   | The PostgreSQL target schema does not exist                |
-| `DATABASE_ERROR`     | Other unclassified database errors                         |
+| Error code           | Description                                         |
+| -------------------- | --------------------------------------------------- |
+| `CLIENT_CLOSED`      | The client is closed                                |
+| `UNSUPPORTED_SERVER` | The server version is below the minimum requirement |
+| `DATABASE_NOT_EMPTY` | `deploy` target is not empty and has no baseline    |
+| `SCHEMA_NOT_FOUND`   | The PostgreSQL target schema does not exist         |
+| `DATABASE_ERROR`     | Other unclassified database errors                  |
 
 Raised by the first database operation (when the client connects); `createClient` itself does not connect. `DATABASE_NOT_EMPTY` here is thrown by migration commands as a `MigrationError` (see [Execution](#execution)), not by a client query — listed because migration commands often run from client startup code.
 
@@ -118,7 +118,6 @@ Migration commands throw `MigrationError`; the CLI prints `Error: <code>` with a
 | `FAILED_MIGRATIONS`       | A failed migration exists, so new migrations are not applied                             |
 | `MIGRATION_FAILED`        | The migration failed to run; details are written to the history table's `logs`           |
 | `SHADOW_MIGRATION_FAILED` | The migration could not run correctly against the shadow database                        |
-| `FOREIGN_KEY_CHECK`       | A SQLite script left foreign key violations after execution, rolled back                 |
 | `UNEXECUTABLE_MIGRATION`  | The change cannot be executed against existing data                                      |
 | `DATA_LOSS`               | `push` would lose data and needs `--force`                                               |
 | `NON_INTERACTIVE`         | Confirmation is needed but the environment is not an interactive terminal; add `--force` |

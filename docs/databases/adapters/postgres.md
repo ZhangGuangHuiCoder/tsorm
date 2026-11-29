@@ -121,6 +121,5 @@ The connection URL's `schema` query parameter (and `DATABASE_URL`'s) selects the
 
 ## Next Steps
 
-- [SQLite](./sqlite.md): the single-connection adapter
 - [MySQL / MariaDB](./mysql.md): the pooled adapter without `RETURNING`
 - [Versioned Migrations](../migrations.md): schema diffing and shadow databases

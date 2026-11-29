@@ -60,7 +60,7 @@ export function pushSection(sections: Section[], comment: string, statements: st
  * 通用流程能够按名称定位数据库的数据源。
  * A datasource the generic flow can name a database on.
  */
-export interface DatabaseDatasource extends Datasource {
+interface DatabaseDatasource extends Datasource {
   database: string;
 }
 
@@ -70,7 +70,7 @@ export interface DatabaseDatasource extends Datasource {
  * Dialect hooks for database creation and scratch (shadow) databases. Only the
  * SQL text, admin connection and identity rules vary; the orchestration is shared.
  */
-export interface DatabaseFlowConfig<DS extends DatabaseDatasource = DatabaseDatasource> {
+interface DatabaseFlowConfig<DS extends DatabaseDatasource = DatabaseDatasource> {
   quote: (name: string) => string;
   /** Different in each dialect (direct admin socket vs. maintenance database). */
   adminConnection: (ds: DS) => Promise<Connection>;
@@ -88,7 +88,7 @@ export interface DatabaseFlowConfig<DS extends DatabaseDatasource = DatabaseData
   afterConnect?: (conn: Connection, ds: DS) => Promise<void>;
 }
 
-export interface DatabaseFlow<DS extends DatabaseDatasource = DatabaseDatasource> {
+interface DatabaseFlow<DS extends DatabaseDatasource = DatabaseDatasource> {
   databaseExists: (ds: DS) => Promise<boolean>;
   createDatabase: (ds: DS, database: string) => Promise<void>;
   dropDatabase: (ds: DS, database: string) => Promise<void>;

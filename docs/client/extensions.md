@@ -9,7 +9,7 @@ description: "Extend clients with $extend: layer virtual fields and omit on top 
 ## Extending
 
 ```ts
-const db = createClient({ connection: "file:./app.sqlite" });
+const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" });
 
 const extended = db.$extend({
   virtuals: {
@@ -37,7 +37,7 @@ The `compute` argument of an inline definition is typed as the full model row, b
 `omit` suits fields that should never be returned by default, such as password hashes. It applies to every method that returns records (and nested relations); bring fields back with query-level `select` or `omit: { field: false }`. Filtering, ordering, and unique lookups are unaffected:
 
 ```ts
-const db = createClient({ connection: "file:./app.sqlite" }).$extend({
+const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" }).$extend({
   omit: { user: { name: true } },
 });
 await db.user.findUnique({ where: { id: 1 } }); // without name

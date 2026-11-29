@@ -35,7 +35,7 @@ const totals = await db.post.aggregate({
 | `bigint`        | `string \| null` | `string \| null` |
 | `decimal`       | `string \| null` | `string \| null` |
 
-String results avoid converting bigint and decimal aggregates to JavaScript numbers; SQLite's numeric storage and precision limits still apply. Decimal `having` thresholds accept strings or finite numbers and are not limited by the source column's precision/scale; SQLite casts decimal comparison parameters to NUMERIC.
+String results avoid converting bigint and decimal aggregates to JavaScript numbers. Decimal `having` thresholds accept strings or finite numbers and are not limited by the source column's precision/scale.
 
 ## groupBy
 

@@ -1,6 +1,6 @@
-/** Decode hot-path microbenchmark: quantify per-call overhead of row normalization and column traversal. */
+/** Decode hot-path microbenchmark: quantify per-call overhead of column traversal and datetime decoding. */
 import { parseSchema, type Table } from "../../src/schema/index.js";
-import { bigintsAsText, decode as scalarDecode, decodeNormalizedRow, encodeJson, type JsonDefinition } from "../../src/shared/index.js";
+import { bigintsAsText, decode, encodeJson, type JsonDefinition } from "../../src/shared/index.js";
 
 const schema = parseSchema(`
 model Row {
@@ -18,7 +18,7 @@ model Row {
 `);
 const table: Table = schema.tables.Row;
 
-// Mixed rows: most lack bigint/decimal normalization, simulating a typical result set.
+// Mixed rows: datetime arrives as ISO text (the stored form of text datetime columns).
 const rows: Record<string, unknown>[] = Array.from({ length: 20_000 }, (_, i) => {
   return {
     id: i,
@@ -54,22 +54,9 @@ function bench(name: string, fn: () => void): void {
 }
 
 // ─── Benchmark entries ──────────────────────────────────────────────────────
-bench("scalarDecode (cached cols)", () => {
+bench("decode (cached cols)", () => {
   for (const row of rows) {
-    scalarDecode(table, row, "inlineDates");
-  }
-});
-
-bench("sqlite-style full decode", () => {
-  for (const row of rows) {
-    decodeNormalizedRow(table, row);
-  }
-});
-
-// MySQL/PG path: inline-decode datetime inside the column loop, no SQLite normalization.
-bench("mysql-style inlineDates", () => {
-  for (const row of rows) {
-    scalarDecode(table, row, "inlineDates");
+    decode(table, row);
   }
 });
 

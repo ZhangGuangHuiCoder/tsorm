@@ -4,7 +4,7 @@ import type { Dialect } from "../core/adapter.js";
 
 // ─── Soft-delete visibility ────────────────────────────────────────────────
 export type DeletedMode = "exclude" | "include" | "only";
-export const visibility = Symbol("visibility");
+const visibility = Symbol("visibility");
 export function visibleWhere(where: any, mode?: DeletedMode): any {
   if (where !== undefined && (where === null || typeof where !== "object" || Array.isArray(where))) {
     fail("where must be an object");
@@ -25,11 +25,8 @@ export type NumericUpdate<T = number, O = number> =
   | { divide: O; set?: never; increment?: never; decrement?: never; multiply?: never };
 type ArithmeticOperation = "increment" | "decrement" | "multiply" | "divide";
 export type UpdateValue = { kind: "set"; value: any } | { kind: "arithmetic"; value: number | bigint | string; operation: ArithmeticOperation };
-export function updateValue(column: Column, value: any, encode: (c: Column, v: any) => any): UpdateValue {
-  if (column.type === "json" && (!object(value) || !Object.hasOwn(value, "set"))) {
-    return { kind: "set", value: encode(column, value) };
-  }
-  if (!object(value)) {
+function updateValue(column: Column, value: any, encode: (c: Column, v: any) => any): UpdateValue {
+  if (!object(value) || (column.type === "json" && !Object.hasOwn(value, "set"))) {
     return { kind: "set", value: encode(column, value) };
   }
   const keys = Object.keys(value);
@@ -211,8 +208,7 @@ export class QueryCompiler {
       return this.json(c, col, value, params);
     }
     const parameter = (input: any) => {
-      const bound = this.bind(params, encode(c, input));
-      return c.type === "decimal" && this.dialect.decimalComparisonOperand ? this.dialect.decimalComparisonOperand(bound) : bound;
+      return this.bind(params, encode(c, input));
     };
     const lower = (sql: string, on: boolean) => {
       return on ? `LOWER(${sql})` : sql;
