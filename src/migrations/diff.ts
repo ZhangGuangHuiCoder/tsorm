@@ -67,6 +67,28 @@ export function introspect(conn: Connection): Promise<DbModel> {
   return conn.provider.introspect(conn);
 }
 
+/** 判断字符是否开启 SQL 引号（字符串字面量或带引号标识符）。 */
+const opensQuote = (ch: string) => {
+  return ch === "'" || ch === '"' || ch === "`" || ch === "[";
+};
+
+/**
+ * 返回从 `open` 处引号开始的整段引号文本之后的索引；成对引号视为转义。
+ * Returns the index just past the quoted token starting at `open`; doubled quotes are escapes.
+ */
+function quoteEnd(text: string, open: number): number {
+  const close = text[open] === "[" ? "]" : text[open];
+  for (let i = open + 1; i < text.length; i++) {
+    if (text[i] === close) {
+      if (text[i + 1] !== close) {
+        return i + 1;
+      }
+      i++;
+    }
+  }
+  return text.length;
+}
+
 /**
  * 在顶层分隔符处拆分 SQL，同时正确处理引号与括号。
  * Splits SQL at top-level separators, honouring quotes and parentheses.
@@ -75,25 +97,10 @@ export function splitTopLevel(text: string, separator = ","): string[] {
   const parts: string[] = [];
   let depth = 0;
   let start = 0;
-  let quote: string | null = null;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (quote) {
-      if (ch === quote) {
-        if (text[i + 1] === quote) {
-          i++;
-        } else {
-          quote = null;
-        }
-      } else if (quote === "]" && ch === "]") {
-        quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"' || ch === "`") {
-      quote = ch;
-    } else if (ch === "[") {
-      quote = "]";
+    if (opensQuote(ch)) {
+      i = quoteEnd(text, i) - 1;
     } else if (ch === "(") {
       depth++;
     } else if (ch === ")") {
@@ -113,19 +120,10 @@ export function splitTopLevel(text: string, separator = ","): string[] {
  */
 export function balanced(text: string, open: number): string {
   let depth = 0;
-  let quote: string | null = null;
   for (let i = open; i < text.length; i++) {
     const ch = text[i];
-    if (quote) {
-      if (ch === quote) {
-        quote = text[i + 1] === quote ? (i++, quote) : null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"' || ch === "`") {
-      quote = ch;
-    } else if (ch === "[") {
-      quote = "]";
+    if (opensQuote(ch)) {
+      i = quoteEnd(text, i) - 1;
     } else if (ch === "(") {
       depth++;
     } else if (ch === ")" && --depth === 0) {
@@ -154,19 +152,17 @@ export const leadingIdentifier = (text: string) => {
  */
 export function squash(text: string): string {
   let result = "";
-  let quote: string | undefined;
   let space = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (quote) {
-      result += ch;
-      if (ch === quote) {
-        if (text[i + 1] === quote) {
-          result += text[++i];
-        } else {
-          quote = undefined;
-        }
+    if (opensQuote(ch)) {
+      const end = quoteEnd(text, i);
+      if (space && result) {
+        result += " ";
       }
+      space = false;
+      result += text.slice(i, end);
+      i = end - 1;
     } else if (/\s/.test(ch)) {
       space = true;
     } else {
@@ -175,11 +171,6 @@ export function squash(text: string): string {
       }
       space = false;
       result += ch;
-      if (ch === "'" || ch === '"' || ch === "`") {
-        quote = ch;
-      } else if (ch === "[") {
-        quote = "]";
-      }
     }
   }
   return result;
@@ -192,24 +183,16 @@ export function squash(text: string): string {
 export function checksIn(item: string): string[] {
   const found: string[] = [];
   let depth = 0;
-  let quote: string | null = null;
   for (let i = 0; i < item.length; i++) {
     const ch = item[i];
-    if (quote) {
-      if (ch === quote) {
-        quote = item[i + 1] === quote ? (i++, quote) : null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"' || ch === "`") {
-      quote = ch;
-    } else if (ch === "[") {
-      quote = "]";
+    if (opensQuote(ch)) {
+      i = quoteEnd(item, i) - 1;
     } else if (ch === "(") {
       depth++;
     } else if (ch === ")") {
       depth--;
-    } else if (depth === 0 && /^check\s*\(/i.test(item.slice(i)) && !/\w/.test(item[i - 1] ?? "")) {
+    } else if (depth === 0 && (ch === "c" || ch === "C") && !/\w/.test(item[i - 1] ?? "") && /^check\s*\(/i.test(item.slice(i))) {
+      // 仅在可能的 CHECK 起始字符处做关键字匹配，避免逐字符截取整段文本。
       const open = item.indexOf("(", i);
       const expression = balanced(item, open);
       found.push(squash(expression));
@@ -299,11 +282,14 @@ function tableChange(provider: MigrationProvider, from: DbTable, to: DbTable): T
   const columns = compare(from.columns, to.columns, (c) => {
     return c.name;
   });
+  const fromColumns = new Map(
+    from.columns.map((c) => {
+      return [c.name, c] as const;
+    }),
+  );
   const alteredColumns: ColumnChange[] = [];
   for (const b of to.columns) {
-    const a = from.columns.find((c) => {
-      return c.name === b.name;
-    });
+    const a = fromColumns.get(b.name);
     if (!a) {
       continue;
     }
@@ -348,16 +334,20 @@ function tableChange(provider: MigrationProvider, from: DbTable, to: DbTable): T
 
 export function diffModels(from: DbModel, to: DbModel): SchemaDiff {
   const provider = to.provider;
+  const fromNames = new Set(Object.keys(from.tables));
+  const toNames = new Set(Object.keys(to.tables));
   const created = Object.values(to.tables).filter((t) => {
-    return !from.tables[t.name];
+    return !fromNames.has(t.name);
   });
   const dropped = Object.values(from.tables).filter((t) => {
-    return !to.tables[t.name];
+    return !toNames.has(t.name);
   });
   const changed: TableChange[] = [];
   for (const t of Object.values(to.tables)) {
-    const before = from.tables[t.name];
-    const change = before && tableChange(provider, before, t);
+    if (!fromNames.has(t.name)) {
+      continue;
+    }
+    const change = tableChange(provider, from.tables[t.name], t);
     if (change) {
       changed.push(change);
     }
@@ -375,6 +365,153 @@ export function diffModels(from: DbModel, to: DbModel): SchemaDiff {
   return { empty: false, sql: sql + "\n", summary: summarize(created, dropped, changed), risks };
 }
 
+interface ParsedSqlType {
+  base: string;
+  /** 括号内原始参数文本，用于区分无法数值化的参数（如 enum 字面量）。 */
+  params: string;
+  args: number[];
+  unsigned: boolean;
+}
+
+const typeAliases: Record<string, string> = {
+  "character varying": "varchar",
+  "char varying": "varchar",
+  character: "char",
+  "double precision": "double",
+  integer: "int",
+  int4: "int",
+  int2: "smallint",
+  int8: "bigint",
+  numeric: "decimal",
+  real: "float",
+  float4: "float",
+  float8: "double",
+  bool: "boolean",
+};
+
+const integerRanks: Record<string, number> = {
+  tinyint: 1,
+  smallint: 2,
+  mediumint: 3,
+  int: 4,
+  bigint: 5,
+};
+
+/** 省略长度参数时的默认长度；二进制族同为字节，字符族按最宽 4 字节估算。 */
+const lengthDefaults: Record<string, number> = {
+  char: 1,
+  binary: 1,
+  varchar: Infinity,
+  varbinary: Infinity,
+};
+
+/** 文本族字节容量，顺序即扩容方向；`text` 类型按此类容量参与扩容判断。 */
+const textCapacities: Record<string, number> = {
+  tinytext: 255,
+  text: 65535,
+  mediumtext: 16777215,
+  longtext: Infinity,
+};
+
+/** 二进制族字节容量，顺序即扩容方向。 */
+const blobCapacities: Record<string, number> = {
+  tinyblob: 255,
+  blob: 65535,
+  mediumblob: 16777215,
+  longblob: Infinity,
+};
+
+const temporalBases = new Set(["datetime", "timestamp", "timestamptz", "time", "timetz"]);
+
+/** 仅在自有属性存在时取值，避免命中 Object 原型成员。 */
+function lookup<T>(table: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
+function parseSqlType(text: string): ParsedSqlType {
+  const trimmed = text.trim();
+  const paren = /\(([^)]*)\)/.exec(trimmed);
+  const params = paren ? paren[1].trim() : "";
+  const args = paren
+    ? params
+        .split(",")
+        .map((part) => Number(part.trim()))
+        .filter((n) => Number.isFinite(n))
+    : [];
+  let base = trimmed.toLowerCase().replace(/\s+/g, " ");
+  base = base.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  const unsigned = /\bunsigned\b/.test(base);
+  base = base.replace(/\b(?:un)?signed\b/g, " ").replace(/\s+/g, " ").trim();
+  const temporal = /^(timestamp|time)\s+with(out)?\s+time\s+zone$/.exec(base);
+  if (temporal) {
+    base = temporal[1] + (temporal[2] ? "" : "tz");
+  }
+  return { base: lookup(typeAliases, base) ?? base, params, args, unsigned };
+}
+
+/**
+ * 判断类型变更是否为安全扩容（不会丢失既有数据）。
+ * True when changing from one column type to another only widens the value range.
+ */
+export function isTypeWidening(from: string, to: string): boolean {
+  const a = parseSqlType(from);
+  const b = parseSqlType(to);
+  if (a.base === b.base && a.unsigned === b.unsigned && a.params === b.params) {
+    return true;
+  }
+  if (a.base === b.base) {
+    if (a.unsigned !== b.unsigned) {
+      return false;
+    }
+    const defaultLength = lookup(lengthDefaults, a.base);
+    if (defaultLength !== undefined) {
+      return (b.args[0] ?? defaultLength) >= (a.args[0] ?? defaultLength);
+    }
+    if (a.base === "decimal") {
+      if (!a.args.length || !b.args.length) {
+        return a.args.length >= b.args.length;
+      }
+      const aScale = a.args[1] ?? 0;
+      const bScale = b.args[1] ?? 0;
+      return b.args[0] - bScale >= a.args[0] - aScale && bScale >= aScale;
+    }
+    if (temporalBases.has(a.base)) {
+      return (b.args[0] ?? 0) >= (a.args[0] ?? 0);
+    }
+    // 整数显示宽度不改变取值范围。
+    return lookup(integerRanks, a.base) !== undefined;
+  }
+  const aInt = lookup(integerRanks, a.base);
+  const bInt = lookup(integerRanks, b.base);
+  if (aInt !== undefined && bInt !== undefined) {
+    return bInt > aInt && (a.unsigned || !b.unsigned);
+  }
+  if (a.base === "float" && b.base === "double") {
+    return true;
+  }
+  const defaults = lengthDefaults[a.base];
+  if (a.base === "char" && b.base === "varchar") {
+    return (b.args[0] ?? Infinity) >= (a.args[0] ?? defaults);
+  }
+  const text = lookup(textCapacities, b.base);
+  if ((a.base === "char" || a.base === "varchar") && text !== undefined) {
+    return (a.args[0] ?? defaults) * 4 <= text;
+  }
+  const aText = lookup(textCapacities, a.base);
+  if (aText !== undefined && text !== undefined) {
+    return text > aText;
+  }
+  const blob = lookup(blobCapacities, b.base);
+  if ((a.base === "binary" || a.base === "varbinary") && blob !== undefined) {
+    return (a.args[0] ?? defaults) <= blob;
+  }
+  const aBlob = lookup(blobCapacities, a.base);
+  if (aBlob !== undefined && blob !== undefined) {
+    return blob > aBlob;
+  }
+  return false;
+}
+
 function riskChecks(dropped: DbTable[], changed: TableChange[]): RiskCheck[] {
   const risks: RiskCheck[] = dropped.map((t) => {
     return { kind: "dropTable", table: t.name };
@@ -389,7 +526,7 @@ function riskChecks(dropped: DbTable[], changed: TableChange[]): RiskCheck[] {
       }
     }
     for (const { from, to, changes } of c.alteredColumns) {
-      if (changes.includes("type")) {
+      if (changes.includes("type") && !isTypeWidening(from.type, to.type)) {
         risks.push({
           kind: "alterType",
           table: c.name,
@@ -527,8 +664,11 @@ export async function evaluateRisks(conn: Connection, risks: RiskCheck[]): Promi
       if (n) {
         report.unexecutable.push(`Made the column \`${r.column}\` on table \`${r.table}\` required, but there are ${n} existing NULL values.`);
       }
-    } else if (await count(r.table)) {
-      report.warnings.push(`A unique constraint covering the columns \`[${r.columns.join(",")}]\` on the table \`${r.table}\` will be added. If there are existing duplicate values, this will fail.`);
+    } else if (r.kind === "addUnique") {
+      const n = await count(r.table);
+      if (n) {
+        report.warnings.push(`A unique constraint covering the columns \`[${r.columns.join(",")}]\` on the table \`${r.table}\` will be added. If there are existing duplicate values, this will fail.`);
+      }
     }
   }
   return report;
