@@ -1,6 +1,6 @@
 {
   "name": "@ofis/tsorm",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A type-safe TypeScript ORM with one API for MySQL/MariaDB and PostgreSQL",
   "keywords": [
     "database",
