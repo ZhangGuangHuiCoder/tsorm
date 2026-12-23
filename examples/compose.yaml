@@ -2,8 +2,8 @@ services:
   mysql:
     image: mysql:8.0
     environment:
-      MYSQL_ROOT_PASSWORD: test_password
-      MYSQL_DATABASE: test_database
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_DATABASE: demo
     ports:
       - "127.0.0.1:3307:3306"
     healthcheck:
@@ -14,8 +14,8 @@ services:
   mariadb:
     image: mariadb:10.6
     environment:
-      MARIADB_ROOT_PASSWORD: test_password
-      MARIADB_DATABASE: test_database
+      MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "yes"
+      MARIADB_DATABASE: demo
     ports:
       - "127.0.0.1:3308:3306"
     healthcheck:
@@ -26,12 +26,12 @@ services:
   postgres:
     image: postgres:14
     environment:
-      POSTGRES_PASSWORD: test_password
-      POSTGRES_DB: test_database
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: demo
     ports:
       - "127.0.0.1:5433:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d test_database"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d demo"]
       interval: 3s
       timeout: 3s
       retries: 40

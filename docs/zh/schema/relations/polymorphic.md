@@ -4,7 +4,8 @@ description: 用 morph 让一个关系指向多个模型：schema 语法、嵌�
 
 # 多态关联
 
-多态关联通过判别列与拥有方主键列引用多种模型，例如附件可以属于帖子或用户。数据库保存这两列，但不创建外键约束。
+- 多态关联通过判别列与拥有方主键列引用多种模型，例如附件可以属于帖子或用户。
+- 数据库保存这两列，但不创建外键约束。
 
 ## 声明 morph
 
@@ -37,7 +38,8 @@ model Attachment {
 
 ## 写入
 
-反向一侧支持嵌套 `create`、`createMany`、`update`、`upsert`、`updateMany`、`delete` 和 `deleteMany`，与普通数组关系一致；判别列与主键列由 ORM 自动填入，不能覆盖：
+- 反向一侧支持嵌套 `create`、`createMany`、`update`、`upsert`、`updateMany`、`delete` 和 `deleteMany`，与普通数组关系一致
+- 判别列与主键列由 ORM 自动填入，不能覆盖：
 
 ```ts
 await db.post.create({
@@ -65,11 +67,12 @@ await db.attachment.create({
 });
 ```
 
-转移所有权的操作——`connect`、`connectOrCreate`、`disconnect` 和 `set`——会报 `POLYMORPHIC_OPERATION`；需要移动记录时，显式更新两列。
+- 转移所有权的操作——`connect`、`connectOrCreate`、`disconnect` 和 `set`——会报 `POLYMORPHIC_OPERATION`
+- 需要移动记录时，显式更新两列。
 
 ## 读取
 
-`include`、`_count`、关系过滤（`some`、`none`、`every`）和按 `_count` 排序都与普通数组关系一致，判别值始终出现在生成的 SQL 里：
+- `include`、`_count`、关系过滤（`some`、`none`、`every`）和按 `_count` 排序都与普通数组关系一致，判别值始终出现在生成的 SQL 里：
 
 ```ts
 await db.post.findMany({
@@ -79,7 +82,8 @@ await db.post.findMany({
 });
 ```
 
-正向一侧不可查询：`include: { owner: true }` 报 `POLYMORPHIC_INCLUDE`，按 `owner` 过滤或排序报 `VALIDATION`。在应用代码里按判别值分发：
+- 正向一侧不可查询：`include: { owner: true }` 报 `POLYMORPHIC_INCLUDE`，按 `owner` 过滤或排序报 `VALIDATION`。
+- 在应用代码里按判别值分发：
 
 ```ts
 const attachment = await db.attachment.findUniqueOrThrow({ where: { id: 1 } });
@@ -92,9 +96,10 @@ const owner = attachment.ownerType === "Post" ? await db.post.findUnique({ where
 - morph 的 ID 列与其他关系列一样自动建索引；按拥有方查询时用 `@@index(ownerType, ownerId)` 把判别列一起索引。
 - 迁移把两列当普通列处理。使用字面量联合判别列时，新增拥有方会改变其 CHECK 约束；普通字符串判别列（包括简写）不需要。
 
-::: warning 完整性由应用负责
-数据库无法校验 `ownerId` 是否存在于 `ownerType` 指名的表，也无法级联删除。如果这些行必须随拥有方一起消失，请在与拥有方相同的事务里删除它们，或者改用普通关系。
-:::
+- **警告：完整性由应用负责**
+
+- 数据库无法校验 `ownerId` 是否存在于 `ownerType` 指名的表，也无法级联删除。
+- 如果这些行必须随拥有方一起消失，请在与拥有方相同的事务里删除它们，或者改用普通关系。
 
 ## 速查
 

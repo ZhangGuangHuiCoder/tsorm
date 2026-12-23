@@ -4,7 +4,10 @@ description: How relations are declared in schema.orm, the owning side versus th
 
 # Relations
 
-A relation field references another model, or uses `morph` to reference multiple owner models. Every relation has an **owning side**: for one-to-many and one-to-one it holds the foreign key column, for many-to-many it declares the join table. The other side may declare an **inverse field** with `@via` to navigate back; inverse fields add no columns.
+- A relation field references another model, or uses `morph` to reference multiple owner models.
+- Every relation has an **owning side**: for one-to-many and one-to-one it holds the foreign key column, for many-to-many it declares the join table.
+- The other side may declare an **inverse field** with `@via` to navigate back
+- Inverse fields add no columns.
 
 ## Relation Shapes
 
@@ -22,11 +25,12 @@ A relation field references another model, or uses `morph` to reference multiple
 - [Self-Relations](./self-relations.md): a model relates to itself.
 - [Multiple Relations](./multiple-relations.md): two models share more than one relation.
 
-Also: [Foreign Key Fields](./foreign-keys.md) for declaring the column yourself, and [Referential Actions](./referential-actions.md) for what happens when a referenced row is deleted.
+- Also: [Foreign Key Fields](./foreign-keys.md) for declaring the column yourself, and [Referential Actions](./referential-actions.md) for what happens when a referenced row is deleted.
 
 ## Owning Side and Inverse Field
 
-The owning side stores the link. It is a required relation field when the link must exist:
+- The owning side stores the link.
+- It is a required relation field when the link must exist:
 
 ```ts
 model Post {
@@ -58,7 +62,8 @@ model Post {
 }
 ```
 
-Declare inverse fields only where you need them; the database structure is identical to the two-way version, and adding the inverse later produces no migration.
+- Declare inverse fields only where you need them
+- The database structure is identical to the two-way version, and adding the inverse later produces no migration.
 
 ## Quick Reference
 
@@ -68,7 +73,10 @@ Declare inverse fields only where you need them; the database structure is ident
 | Array field (many-to-many owner)    | No attributes                                                                        |
 | Inverse field                       | Only `@via(owningField)`; a single inverse is optional, an array inverse is required |
 
-The target of an owning foreign key must have a single-field primary key; many-to-many requires one on both models. An inverse collection may target a child model with a composite primary key; see [Surrogate Keys Instead of Composite Keys](../attributes.md#surrogate-keys-instead-of-composite-keys).
+- The target of an owning foreign key must have a single-field primary key
+- Many-to-many requires one on both models.
+- An inverse collection may target a child model with a composite primary key
+- See [Surrogate Keys Instead of Composite Keys](../attributes.md#surrogate-keys-instead-of-composite-keys).
 
 ## Reading and Writing
 

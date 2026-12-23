@@ -4,7 +4,7 @@ description: Find documentation by task and understand where each topic is maint
 
 # Documentation Map
 
-Start with [Getting Started](./getting-started.md), then choose the task you need.
+- Start with [Getting Started](./getting-started.md), then choose the task you need.
 
 | Task                    | Reading                                                                                                                                      |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,11 +14,11 @@ Start with [Getting Started](./getting-started.md), then choose the task you nee
 | Coordinate operations   | [Transactions](../client/transactions.md), [Raw SQL](../client/raw-sql.md)                                                                   |
 | Connect and deploy      | [Database Capabilities](../databases/overview.md), [Adapters](../databases/adapters/overview.md), [Migrations](../databases/migrations.md)   |
 | Look up an API or error | [Client API](../reference/client-api.md), [CLI](../reference/cli/overview.md), [Error Codes](../reference/errors.md)                         |
-| Work on the repository  | [Development & Validation](./development.md), [Full Example](./examples.md), [VS Code Extension](./vscode.md)                                |
+| Editor support          | [VS Code Extension](./vscode.md)                                                                                                              |
 
 ## Documentation Categories
 
-- **Guide**: setup, complete examples, contributor procedures.
+- **Guide**: setup, editor support.
 - **Schema**: declarations in `schema.orm` — fields, constraints, relations, typed JSON, soft delete.
 - **Client**: query and write behavior, transactions, runtime configuration.
 - **Databases**: physical mappings, adapter configuration, migration workflows.

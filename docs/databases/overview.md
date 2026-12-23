@@ -4,7 +4,8 @@ description: Capabilities, type mapping, and behavioral differences across MySQL
 
 # Capability Matrix
 
-The two database families share one model syntax, one set of generated types, and one client API. Configuration details are on each database page.
+- The two database families share one model syntax, one set of generated types, and one client API.
+- Configuration details are on each database page.
 
 ## Overview
 
@@ -18,7 +19,7 @@ The two database families share one model syntax, one set of generated types, an
 
 ## Client Capabilities
 
-Fields of [`db.$capabilities`](../client/overview.md#reading-database-capabilities):
+- Fields of [`db.$capabilities`](../client/overview.md#reading-database-capabilities):
 
 | Field             | MySQL / MariaDB | PostgreSQL |
 | ----------------- | --------------- | ---------- |
@@ -45,6 +46,7 @@ Fields of [`db.$capabilities`](../client/overview.md#reading-database-capabiliti
 | Model type            | MySQL / MariaDB               | PostgreSQL                                |
 | --------------------- | ----------------------------- | ----------------------------------------- |
 | `int`, `bigint`       | `BIGINT`                      | `BIGINT`                                  |
+| Numeric `@unsigned`   | `UNSIGNED` modifier           | `CHECK (col >= 0)`                        |
 | `number`              | `DOUBLE`                      | `DOUBLE PRECISION`                        |
 | `decimal(p, s)`       | `DECIMAL(p, s)`               | `NUMERIC(p, s)`                           |
 | `string`, `string(n)` | `VARCHAR(n)`                  | `VARCHAR(n)`                              |
@@ -57,7 +59,10 @@ Fields of [`db.$capabilities`](../client/overview.md#reading-database-capabiliti
 | String union          | `VARCHAR(191)` + enum `CHECK` | `VARCHAR(191)` + enum `CHECK`             |
 | `int @id @auto`       | `BIGINT` + `AUTO_INCREMENT`   | `BIGINT` + `GENERATED ALWAYS AS IDENTITY` |
 
-`string(n)` defaults to `n = 191` so that `string` maps to an indexable `VARCHAR(191)` on both databases, see [Why `string` Defaults to 191](../schema/overview.md#why-string-defaults-to-191). `text` is unbounded (`LONGTEXT` on MySQL, `TEXT` elsewhere) and cannot be a key or indexed, because MySQL cannot index `LONGTEXT` without a prefix. Client result types are uniform; storage precision and limits still differ:
+- `string(n)` defaults to `n = 191` so that `string` maps to an indexable `VARCHAR(191)` on both databases, see [Why `string` Defaults to 191](../schema/overview.md#why-string-defaults-to-191).
+- `text` is unbounded (`LONGTEXT` on MySQL, `TEXT` elsewhere) and cannot be a key or indexed, because MySQL cannot index `LONGTEXT` without a prefix.
+- Client result types are uniform
+- Storage precision and limits still differ:
 
 | Model type              | Client value                                                                                     |
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
@@ -74,7 +79,8 @@ Fields of [`db.$capabilities`](../client/overview.md#reading-database-capabiliti
 | String union            | A TypeScript string union                                                                        |
 | `int @id @auto`         | `number`, generated automatically on create                                                      |
 
-Generated foreign keys inherit the target field's type and length; `@map` and `@@map` change names, not types.
+- Generated foreign keys inherit the target field's type and length
+- `@map` and `@@map` change names, not types.
 
 ## Common Query Semantics
 

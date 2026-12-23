@@ -4,7 +4,8 @@ description: 每个 tsorm 命令都有对应的函数，可在程序中执行同
 
 # 在代码中调用
 
-每个命令都有对应的函数，可在程序里执行同样的操作：启动时迁移、测试准备时重置数据库、部署脚本中检查漂移。迁移命令来自 `@ofis/tsorm/migrations`，模型校验和生成分别使用 `@ofis/tsorm/schema` 的 `parseSchema` 和 `generateClient`。
+- 每个命令都有对应的函数，可在程序里执行同样的操作：启动时迁移、测试准备时重置数据库、部署脚本中检查漂移。
+- 迁移命令来自 `@ofis/tsorm/migrations`，模型校验和生成分别使用 `@ofis/tsorm/schema` 的 `parseSchema` 和 `generateClient`。
 
 ## 函数对照
 
@@ -21,7 +22,7 @@ description: 每个 tsorm 命令都有对应的函数，可在程序中执行同
 
 ## 迁移类型
 
-`@ofis/tsorm/migrations` 还导出以下类型，便于为自定义封装标注类型：
+- `@ofis/tsorm/migrations` 还导出以下类型，便于为自定义封装标注类型：
 
 | 类型                | 含义                                                               |
 | ------------------- | ------------------------------------------------------------------ |
@@ -36,11 +37,14 @@ description: 每个 tsorm 命令都有对应的函数，可在程序中执行同
 
 ## 公共选项
 
-迁移函数必须传入选项对象；没有必填命令选项时传 `{}` 用默认值。上表是 `await` 后的结果。公共选项：
+- 迁移函数必须传入选项对象
+- 没有必填命令选项时传 `{}` 用默认值。
+- 上表是 `await` 后的结果。
+- 公共选项：
 
 | 选项                | 默认值          | 对应的 CLI 设置                                              |
 | ------------------- | --------------- | ------------------------------------------------------------ |
-| `url`               | `file:./dev.db` | `DATABASE_URL`                                               |
+| `url`               | 必填            | `DATABASE_URL`                                               |
 | `shadowDatabaseUrl` | 无              | `SHADOW_DATABASE_URL`                                        |
 | `schema`            | `schema.orm`    | `--schema`                                                   |
 | `cwd`               | `process.cwd()` | 当前目录，相对路径以它为基准                                 |
@@ -50,7 +54,7 @@ description: 每个 tsorm 命令都有对应的函数，可在程序中执行同
 
 ## 与 CLI 的区别
 
-- **不读取环境变量。** 需要自行传入 `url: process.env.DATABASE_URL`，否则使用 `file:./dev.db`。
+- **不读取环境变量。** 需要自行传入 `url: process.env.DATABASE_URL`，否则函数抛出 `INVALID_URL`。
 - **不打印任何内容**，除非传入 `log`，例如 `log: console.log`。
 - **不询问任何问题。** 没有 `prompt` 时，需要确认的步骤抛出 `NON_INTERACTIVE`，`force: true` 表示接受；`confirm` 返回 `false` 抛出 `ABORTED`。
 - **错误以异常抛出，而不是退出码。** 迁移函数抛出带 `code` 的 `MigrationError`，例如 `NON_INTERACTIVE`、`DATABASE_NOT_FOUND`；`status` 和 `diff` 通过返回值报告，读取 `exitCode` 或 `diff.empty` 即可。
@@ -87,7 +91,7 @@ if (!drift.diff.empty) {
 ```ts
 import { push } from "@ofis/tsorm/migrations";
 
-await push({ url: "file:./test.db", reset: true, force: true });
+await push({ url: "postgresql://postgres@127.0.0.1:5432/demo_test", reset: true, force: true });
 ```
 
 ### 生成客户端
@@ -101,7 +105,8 @@ mkdirSync("generated", { recursive: true });
 writeFileSync("generated/client.ts", generateClient(schema));
 ```
 
-`runtimeImport` 默认为 `'@ofis/tsorm'`，生成文件通过包的 `exports` 解析运行时，与输出位置无关；`generateClient` 只返回源码，目标目录需事先创建。
+- `runtimeImport` 默认为 `'@ofis/tsorm'`，生成文件通过包的 `exports` 解析运行时，与输出位置无关
+- `generateClient` 只返回源码，目标目录需事先创建。
 
 ### 集成自定义确认界面
 
@@ -123,7 +128,8 @@ try {
 }
 ```
 
-`askUser` 表示应用提供的确认函数；返回 `true` 继续执行。
+- `askUser` 表示应用提供的确认函数
+- 返回 `true` 继续执行。
 
 ## 下一步
 

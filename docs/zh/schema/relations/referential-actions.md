@@ -4,11 +4,14 @@ description: 在 schema.orm 中用 @relation 配置 onDelete 与 onUpdate，以�
 
 # 参照动作
 
-参照动作决定被引用的记录被删除、或其主键发生变化时，引用它的记录如何处理。它们声明在关系的持有方一侧。
+- 参照动作决定被引用的记录被删除、或其主键发生变化时，引用它的记录如何处理。
+- 它们声明在关系的持有方一侧。
 
 ## 定义
 
-`onDelete` 与 `onUpdate` 是 `@relation` 的选项。`onDelete` 默认为 `Restrict`；省略 `onUpdate` 时生成 `RESTRICT`。
+- `onDelete` 与 `onUpdate` 是 `@relation` 的选项。
+- `onDelete` 默认为 `Restrict`
+- 省略 `onUpdate` 时生成 `RESTRICT`。
 
 | 动作       | 行为                                       |
 | ---------- | ------------------------------------------ |
@@ -28,7 +31,8 @@ model Post {
 }
 ```
 
-删除用户会一并删除他撰写的文章，并清空他编辑过的文章上的 `editor` 引用。删除一个仍被作为编辑者引用的用户是允许的，因为 `SetNull` 需要一个可空列。
+- 删除用户会一并删除他撰写的文章，并清空他编辑过的文章上的 `editor` 引用。
+- 删除一个仍被作为编辑者引用的用户是允许的，因为 `SetNull` 需要一个可空列。
 
 ## 注意事项
 

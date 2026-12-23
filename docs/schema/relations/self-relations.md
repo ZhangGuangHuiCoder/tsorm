@@ -4,15 +4,16 @@ description: Relate a model to itself in schema.orm, with a parent and children 
 
 # Self-Relations
 
-A relation can target its own model: trees use a parent pointer with an inverse collection of children, social graphs use a many-to-many relation on the same model.
+- A relation can target its own model: trees use a parent pointer with an inverse collection of children, social graphs use a many-to-many relation on the same model.
 
 ## Definition
 
-Use a single optional parent field with an inverse collection for a tree, or an owning array with an inverse array for a directed many-to-many graph. In either case, the relation target is the current model.
+- Use a single optional parent field with an inverse collection for a tree, or an owning array with an inverse array for a directed many-to-many graph.
+- In either case, the relation target is the current model.
 
 ## Example
 
-A category tree:
+- A category tree:
 
 ```ts
 model Category {
@@ -23,9 +24,10 @@ model Category {
 }
 ```
 
-`onDelete: SetNull` promotes children to root level when their parent is deleted; cycles are not detected.
+- `onDelete: SetNull` promotes children to root level when their parent is deleted
+- Cycles are not detected.
 
-A follower graph, where both sides live on the same model:
+- A follower graph, where both sides live on the same model:
 
 ```ts
 model User {

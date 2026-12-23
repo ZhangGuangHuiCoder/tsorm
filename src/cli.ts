@@ -29,7 +29,7 @@ Options:
   --force           Skip confirmations and accept data loss
 
 Environment:
-  DATABASE_URL          Required: postgresql://... or mysql://...
+  DATABASE_URL          Required: postgresql://... or mysql://... (falls back to .env)
   SHADOW_DATABASE_URL   Optional shadow database for MySQL and PostgreSQL`;
 
 const usageZh = `用法: tsorm <命令> [选项]
@@ -54,7 +54,7 @@ const usageZh = `用法: tsorm <命令> [选项]
   --force           跳过确认，接受数据丢失
 
 环境变量:
-  DATABASE_URL          必填：postgresql://... 或 mysql://...
+  DATABASE_URL          必填：postgresql://... 或 mysql://...（缺省时读取 .env）
   SHADOW_DATABASE_URL   MySQL 和 PostgreSQL 的可选影子库`;
 
 /** Help follows the system locale; command output and error codes stay English. */
@@ -81,6 +81,16 @@ const chinese = () => {
 const usage = () => {
   return chinese() ? usageZh : usageEn;
 };
+/** 将工作目录的 .env 注入 process.env；已有环境变量优先，文件不存在时跳过。 */
+function loadEnv() {
+  try {
+    process.loadEnvFile();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
+    }
+  }
+}
 
 const commandHelpEn: Record<string, string> = {
   migrate: `Usage: tsorm migrate [options]
@@ -315,6 +325,7 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
   }
+  loadEnv();
   const base: CommandOptions = {
     url: process.env.DATABASE_URL,
     shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,

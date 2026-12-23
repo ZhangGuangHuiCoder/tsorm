@@ -4,7 +4,7 @@ description: TSORM positioning, workflow, supported scope, install, and versioni
 
 # Introduction
 
-TSORM (`@ofis/tsorm`) is a TypeScript ORM: define models in a `schema.orm` file, generate a type-safe client, connect through an adapter.
+- TSORM (`@ofis/tsorm`) is a TypeScript ORM: define models in a `schema.orm` file, generate a type-safe client, connect through an adapter.
 
 ## How It Works
 
@@ -16,12 +16,14 @@ TSORM (`@ofis/tsorm`) is a TypeScript ORM: define models in a `schema.orm` file,
 
 | Item       | Minimum                          | Recommended |
 | ---------- | -------------------------------- | ----------- |
-| Node.js    | 20.0                             | 26 LTS      |
+| Node.js    | 22                               | 26 LTS      |
 | MySQL      | 8.0.16, via the `mariadb` client | 8.4 LTS     |
 | MariaDB    | 10.6, via the `mariadb` client   | 11.4 LTS    |
 | PostgreSQL | 14, via the `pg` client          | 16          |
 
-Requires Node.js 20.0+, the floor of the bundled `mariadb` driver; adapters validate minimum server versions. Test selection: [Development & Validation](./development.md). Per-database features: [capability matrix](../databases/overview.md).
+- Requires Node.js 22+
+- Adapters validate minimum server versions.
+- Per-database features: [capability matrix](../databases/overview.md).
 
 ## Install
 
@@ -29,13 +31,17 @@ Requires Node.js 20.0+, the floor of the bundled `mariadb` driver; adapters vali
 npm install @ofis/tsorm
 ```
 
-Generate a client and import `createClient(options)` from `./generated/client.ts`; the adapter is chosen from the `connection` URL scheme — the root `@ofis/tsorm` entry (`internalCreateClient`) is for advanced use only, and adapters are internal modules selected by URL, not package entries. Schema and migration APIs come from `@ofis/tsorm/schema` and `@ofis/tsorm/migrations`. Run `tsorm` via a package script or `npx tsorm`.
+- Generate a client and import `createClient(options)` from `./generated/client.ts`
+- The adapter is chosen from the `connection` URL scheme — the root `@ofis/tsorm` entry (`internalCreateClient`) is for advanced use only, and adapters are internal modules selected by URL, not package entries.
+- Schema and migration APIs come from `@ofis/tsorm/schema` and `@ofis/tsorm/migrations`.
+- Run `tsorm` via a package script or `npx tsorm`.
 
 ## Versioning
 
-::: info 0.x releases
-TSORM is `0.x`: a minor bump (for example `0.14` to `0.15`) may contain breaking changes. Pin the version and review changes before upgrading.
-:::
+- **Info: 0.x releases**
+
+- TSORM is `0.x`: a minor bump (for example `0.14` to `0.15`) may contain breaking changes.
+- Pin the version and review changes before upgrading.
 
 ## Next Steps
 

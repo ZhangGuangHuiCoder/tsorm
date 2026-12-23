@@ -43,8 +43,6 @@ const sections: Section[] = [
       ["Getting Started", "getting-started"],
       ["Introduction", "introduction"],
       ["Documentation Map", "documentation"],
-      ["Full Example", "examples"],
-      ["Development & Validation", "development"],
       ["VS Code Extension", "vscode"],
     ],
   ],
@@ -138,7 +136,7 @@ const sections: Section[] = [
 ];
 
 const zhSectionTitles: Record<string, string> = {
-  Guide: "入门与开发",
+  Guide: "入门指南",
   Schema: "模型定义",
   Client: "客户端",
   Databases: "数据库",
@@ -148,9 +146,7 @@ const zhSectionTitles: Record<string, string> = {
 const zhPageLabels: Record<string, string> = {
   Introduction: "项目概述",
   "Documentation Map": "文档导航",
-  "Development & Validation": "开发与验证",
   "Getting Started": "快速开始",
-  "Full Example": "完整示例",
   "VS Code Extension": "VS Code 扩展",
   "Models and Fields": "模型与字段",
   Relations: "关系",

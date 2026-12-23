@@ -4,7 +4,8 @@ description: Execute parameterized raw SQL with $queryRaw and $executeRaw.
 
 # Raw SQL
 
-`$queryRaw` and `$executeRaw` run statements that the model API cannot express. They accept only tagged templates or `sql` fragments, never plain strings.
+- `$queryRaw` and `$executeRaw` run statements that the model API cannot express.
+- They accept only tagged templates or `sql` fragments, never plain strings.
 
 ## Queries
 
@@ -15,11 +16,12 @@ const rows = await db.$queryRaw<{ id: unknown; email: string }[]>`
 `;
 ```
 
-The generic parameter is the type of the whole return value, usually an array of records; it does not validate or convert runtime results.
+- The generic parameter is the type of the whole return value, usually an array of records
+- It does not validate or convert runtime results.
 
 ## Writes
 
-`$executeRaw` returns the number of affected rows:
+- `$executeRaw` returns the number of affected rows:
 
 ```ts
 const affected = await db.$executeRaw`
@@ -29,7 +31,8 @@ const affected = await db.$executeRaw`
 
 ## Composing Fragments
 
-Use `sql` to build nestable fragments. Parameter placeholders are generated as `?` or `$n` for the current database.
+- Use `sql` to build nestable fragments.
+- Parameter placeholders are generated as `?` or `$n` for the current database.
 
 ```ts
 import { sql } from "@ofis/tsorm";
@@ -40,7 +43,7 @@ const rows = await db.$queryRaw<{ id: unknown; email: string }[]>(sql`SELECT "id
 
 ## Transactions
 
-The `tx` in a transaction callback provides the same interface:
+- The `tx` in a transaction callback provides the same interface:
 
 ```ts
 await db.$transaction(async (tx) => {
@@ -50,9 +53,10 @@ await db.$transaction(async (tx) => {
 
 ## Caveats
 
-::: danger Interpolation must be a value
-Template interpolations bind data values. Use static SQL for table and column names.
-:::
+- **Danger: Interpolation must be a value**
+
+- Template interpolations bind data values.
+- Use static SQL for table and column names.
 
 - **Identifiers**: quoting is written by the caller in the database's dialect. PostgreSQL uses double quotes, MySQL uses backticks.
 - **Result types**: records are not decoded through the model, and declared types are not validated at runtime. Adapters normalize bigint values to strings; `datetime`, JSON, and similar values follow the adapter's parsing settings.

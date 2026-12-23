@@ -177,6 +177,9 @@ export function encode(c: Column, value: any): any {
   if (typeof value !== expected || (expected === "number" && (!Number.isFinite(value) || (c.type === "int" && !Number.isSafeInteger(value)))) || (c.enum && !c.enum.includes(value))) {
     fail(`Invalid value for ${c.name}`);
   }
+  if (c.unsigned && expected === "number" && value < 0) {
+    fail(`Invalid value for ${c.name}: unsigned value must be non-negative`);
+  }
   if (c.type === "string" && c.maxLength !== undefined) {
     let length = 0;
     for (const _ of value) {
@@ -242,16 +245,20 @@ export function decode(t: Table, raw: any): any {
 }
 
 function encodeBigInt(c: Column, value: any): bigint {
+  let result: bigint;
   if (typeof value === "string" && /^-?\d+$/.test(value)) {
-    return BigInt(value);
+    result = BigInt(value);
+  } else if (typeof value === "bigint") {
+    result = value;
+  } else if (typeof value === "number" && Number.isSafeInteger(value)) {
+    result = BigInt(value);
+  } else {
+    return fail(`Invalid value for ${c.name}: expected an integer string, bigint or safe integer`);
   }
-  if (typeof value === "bigint") {
-    return value;
+  if (c.unsigned && result < 0n) {
+    return fail(`Invalid value for ${c.name}: unsigned value must be non-negative`);
   }
-  if (typeof value === "number" && Number.isSafeInteger(value)) {
-    return BigInt(value);
-  }
-  return fail(`Invalid value for ${c.name}: expected an integer string, bigint or safe integer`);
+  return result;
 }
 export function decodeBigInt(value: unknown): string {
   if (typeof value === "bigint") {
@@ -297,6 +304,9 @@ function encodeDecimal(c: Column, value: any): string {
     return fail(`Invalid value for ${c.name}: expected a decimal string or finite number`);
   }
   const [, sign, whole, fraction = ""] = match;
+  if (c.unsigned && sign === "-" && /[1-9]/.test(whole + fraction)) {
+    return fail(`Invalid value for ${c.name}: unsigned value must be non-negative`);
+  }
   if (c.precision !== undefined) {
     const integerDigits = whole.replace(/^0+/, "").length;
     if (fraction.length > c.scale! || integerDigits > c.precision - c.scale!) {

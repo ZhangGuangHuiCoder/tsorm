@@ -4,13 +4,14 @@ description: 在 schema.orm 中用隐式中间表声明多对多关系，以及�
 
 # 多对多
 
-多对多关系中两侧记录分别关联多个目标，例如文章与标签。任何一侧都无法用单个列保存链接，ORM 使用独立的中间表存储两侧主键。
+- 多对多关系中两侧记录分别关联多个目标，例如文章与标签。
+- 任何一侧都无法用单个列保存链接，ORM 使用独立的中间表存储两侧主键。
 
 ## 定义
 
-持有方声明不带 `@via` 的 `tags: Tag[]`，反向侧使用 `posts: Post[] @via(tags)`。
+- 持有方声明不带 `@via` 的 `tags: Tag[]`，反向侧使用 `posts: Post[] @via(tags)`。
 
-中间表由声明推导：
+- 中间表由声明推导：
 
 - 表名是 `_模型_字段`，所以 `Post.tags` 生成 `_Post_tags`；表内有两列，`sourceId` 指向持有方模型，`targetId` 指向另一侧，在 `_Post_tags` 中分别指向 `Post` 和 `Tag`。
 - 两列共同组成主键，每对记录保持唯一关联。
@@ -31,7 +32,7 @@ model Tag {
 }
 ```
 
-两侧支持集合查询和嵌套关系操作，但不支持嵌套 `createMany`，见[关系写入](../../client/relation-writes.md)：
+- 两侧支持集合查询和嵌套关系操作，但不支持嵌套 `createMany`，见[关系写入](../../client/relation-writes.md)：
 
 ```ts
 await db.post.findMany({

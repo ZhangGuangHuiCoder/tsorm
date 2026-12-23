@@ -4,7 +4,7 @@ description: Declare the structure of JSON fields and validate it on read and wr
 
 # Typed JSON
 
-A `json<T>` field provides a compile-time type and validates the structure on read and write.
+- A `json<T>` field provides a compile-time type and validates the structure on read and write.
 
 ## Declaration
 
@@ -22,14 +22,15 @@ model Account {
 }
 ```
 
-Supported structures include objects, optional fields, arrays, literal unions, `null`, `Record<string, T>`, and type references.
+- Supported structures include objects, optional fields, arrays, literal unions, `null`, `Record<string, T>`, and type references.
 
 ## Validation
 
 - Unknown object properties and wrong types are rejected.
 - Non-finite numbers, `Date`, `BigInt`, sparse arrays, accessors, and custom serialization are rejected; getters are never invoked, and nesting is at most 64 levels.
 
-Bad input reports the field path (`VALIDATION`). A stored value that does not match the structure raises `INVALID_DATABASE_VALUE`.
+- Bad input reports the field path (`VALIDATION`).
+- A stored value that does not match the structure raises `INVALID_DATABASE_VALUE`.
 
 ## Distinguishing NULL
 
@@ -47,7 +48,7 @@ await db.account.update({
 | `DbNull` or `null` | SQL `NULL`          | The field is nullable                                             |
 | `JsonNull`         | JSON literal `null` | The JSON type includes `null`, for example `json<string \| null>` |
 
-On read, both map to JavaScript `null`.
+- On read, both map to JavaScript `null`.
 
 ## Storage
 

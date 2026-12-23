@@ -4,13 +4,17 @@ description: 在 schema.orm 中声明一对一关系：唯一外键放在依附�
 
 # 一对一
 
-一对一关系的两侧各自最多关联对方的一条记录，例如用户与用户资料。数据库通过外键列上的唯一约束保证该关系。
+- 一对一关系的两侧各自最多关联对方的一条记录，例如用户与用户资料。
+- 数据库通过外键列上的唯一约束保证该关系。
 
 ## 定义
 
-持有方使用 `user: User @unique`，使生成的 `userId` 唯一；反向字段写成可选的 `profile?: Profile @via(user)`。[显式绑定外键](./foreign-keys.md)时，也可在绑定标量列上声明唯一约束；关系上的 `@unique` 同样会使该列唯一。
+- 持有方使用 `user: User @unique`，使生成的 `userId` 唯一
+- 反向字段写成可选的 `profile?: Profile @via(user)`。
+- [显式绑定外键](./foreign-keys.md)时，也可在绑定标量列上声明唯一约束
+- 关系上的 `@unique` 同样会使该列唯一。
 
-其余规则与[一对多](./one-to-many.md#定义)一致：列名是关系名加上首字母大写的目标主键名，类型和长度与目标主键相同。
+- 其余规则与[一对多](./one-to-many.md#定义)一致：列名是关系名加上首字母大写的目标主键名，类型和长度与目标主键相同。
 
 ## 示例
 
@@ -28,7 +32,8 @@ model Profile {
 }
 ```
 
-外键在依附的一侧：用户先于资料存在，所以 `Profile` 持有 `userId`。读取方式与其他关系相同：
+- 外键在依附的一侧：用户先于资料存在，所以 `Profile` 持有 `userId`。
+- 读取方式与其他关系相同：
 
 ```ts
 const user = await db.user.findUniqueOrThrow({

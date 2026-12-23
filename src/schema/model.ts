@@ -32,6 +32,8 @@ export interface Column {
   /** decimal(precision, scale) */
   precision?: number;
   scale?: number;
+  /** 数值列的非负约束，由方言渲染为无符号类型或 CHECK 约束。 */
+  unsigned?: boolean;
   enum?: string[];
   /** Set to the current time on create and on every update (@updatedAt). */
   updatedAt?: boolean;

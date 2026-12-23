@@ -255,7 +255,14 @@ export function completeRelations(source: string): string {
    */
   const foreignKeyColumn = (owner: ModelInfo, name: string, pk: Field) => {
     return owner.fields.find((f) => {
-      return f.name === foreignKeyName(name, pk) && !byName.has(f.type) && f.typeText === pk.typeText && !f.attrs.includes("id") && !f.attrs.includes("auto");
+      return (
+        f.name === foreignKeyName(name, pk) &&
+        !byName.has(f.type) &&
+        f.typeText === pk.typeText &&
+        f.attrs.includes("unsigned") === pk.attrs.includes("unsigned") &&
+        !f.attrs.includes("id") &&
+        !f.attrs.includes("auto")
+      );
     });
   };
   const bind: Completion[] = [];
@@ -946,6 +953,7 @@ export const help: Record<string, string> = {
   id: "主键。",
   auto: "自动生成的整数主键。",
   unique: "唯一约束。",
+  unsigned: "数值列的非负约束：MySQL 使用 UNSIGNED，PostgreSQL 使用 CHECK (col >= 0)。",
   updatedAt: "创建和每次更新时自动写入当前时间。",
   map: "数据库中的列名。",
   ignore: "迁移不管理的表：物理表名模式列表，`*` 匹配任意字符，忽略大小写。",
@@ -983,6 +991,7 @@ const examples: Record<string, string> = {
   id: "id: int @id @auto",
   auto: "id: int @id @auto",
   unique: "email: string @unique",
+  unsigned: "count: int @unsigned",
   updatedAt: "updatedAt: datetime @updatedAt",
   map: 'createdAt: datetime = now() @map("created_at")',
   via: "posts: Post[] @via(author)",
@@ -1079,6 +1088,9 @@ function applicable(label: string, field: Field | undefined, relation: boolean):
   // text 不限长度，MySQL 需要前缀索引，因此不能做键或索引。
   if (field.type === "text") {
     return label === "map";
+  }
+  if (label === "unsigned") {
+    return ["int", "bigint", "number", "decimal"].includes(field.type);
   }
   if (label === "auto") {
     return ["int", "bigint"].includes(field.type) && !field.hasDefault;
@@ -1316,7 +1328,7 @@ function listed(source: string, offset: number): Suggestion[] {
       all.some((m) => {
         return m.name === field.type;
       });
-    return ["id", "auto", "unique", "updatedAt", "map", "via", "relation"]
+    return ["id", "auto", "unique", "unsigned", "updatedAt", "map", "via", "relation"]
       .filter((label) => {
         return applicable(label, field, relation);
       })

@@ -4,7 +4,7 @@ description: MySQL / MariaDB 和 PostgreSQL 的能力、类型映射与行为差
 
 # 能力对比
 
-两种数据库共用模型语法、生成的类型和客户端 API，配置细节见各数据库页面。
+- 两种数据库共用模型语法、生成的类型和客户端 API，配置细节见各数据库页面。
 
 ## 概要
 
@@ -18,7 +18,7 @@ description: MySQL / MariaDB 和 PostgreSQL 的能力、类型映射与行为差
 
 ## 客户端能力
 
-对应 [`db.$capabilities`](../client/overview.md#读取数据库能力) 的字段：
+- 对应 [`db.$capabilities`](../client/overview.md#读取数据库能力) 的字段：
 
 | 字段              | MySQL / MariaDB | PostgreSQL |
 | ----------------- | --------------- | ---------- |
@@ -45,6 +45,7 @@ description: MySQL / MariaDB 和 PostgreSQL 的能力、类型映射与行为差
 | 模型类型              | MySQL / MariaDB               | PostgreSQL                                |
 | --------------------- | ----------------------------- | ----------------------------------------- |
 | `int`、`bigint`       | `BIGINT`                      | `BIGINT`                                  |
+| 数值 `@unsigned`      | `UNSIGNED` 修饰符             | `CHECK (列 >= 0)`                         |
 | `number`              | `DOUBLE`                      | `DOUBLE PRECISION`                        |
 | `decimal(p, s)`       | `DECIMAL(p, s)`               | `NUMERIC(p, s)`                           |
 | `string`、`string(n)` | `VARCHAR(n)`                  | `VARCHAR(n)`                              |
@@ -57,7 +58,9 @@ description: MySQL / MariaDB 和 PostgreSQL 的能力、类型映射与行为差
 | 字符串联合            | `VARCHAR(191)` + 枚举 `CHECK` | `VARCHAR(191)` + 枚举 `CHECK`             |
 | `int @id @auto`       | `BIGINT` + `AUTO_INCREMENT`   | `BIGINT` + `GENERATED ALWAYS AS IDENTITY` |
 
-`string(n)` 省略长度时 `n` 取 191，因此 `string` 在两个数据库上映射为可索引的 `VARCHAR(191)`，见[为什么 `string` 默认是 191](../schema/overview.md#为什么-string-默认是-191)。`text` 不限长度（MySQL 为 `LONGTEXT`，其余为 `TEXT`），且不能作为键或索引，因为 MySQL 无法直接索引 `LONGTEXT`。客户端结果类型在各适配器上一致，但存储精度和数据库限制仍有差异：
+- `string(n)` 省略长度时 `n` 取 191，因此 `string` 在两个数据库上映射为可索引的 `VARCHAR(191)`，见[为什么 `string` 默认是 191](../schema/overview.md#为什么-string-默认是-191)。
+- `text` 不限长度（MySQL 为 `LONGTEXT`，其余为 `TEXT`），且不能作为键或索引，因为 MySQL 无法直接索引 `LONGTEXT`。
+- 客户端结果类型在各适配器上一致，但存储精度和数据库限制仍有差异：
 
 | 模型类型                | 客户端值                                                           |
 | ----------------------- | ------------------------------------------------------------------ |
@@ -74,7 +77,8 @@ description: MySQL / MariaDB 和 PostgreSQL 的能力、类型映射与行为差
 | 字符串联合              | TypeScript 字符串联合                                              |
 | `int @id @auto`         | `number`，创建时自动生成                                           |
 
-生成的外键继承目标字段的类型和长度；`@map` 和 `@@map` 只改变列名和表名，不改变类型。
+- 生成的外键继承目标字段的类型和长度
+- `@map` 和 `@@map` 只改变列名和表名，不改变类型。
 
 ## 通用查询语义
 

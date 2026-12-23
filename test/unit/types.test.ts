@@ -60,7 +60,7 @@ function displayedTypes(): Map<string, string> {
 
 /** Compile a snippet of code, return the concatenated text of each error (including nested details). */
 function errorsOf(code: string): string[] {
-  const source = `import { createClient } from '../fixtures/client.ts';\nconst db = createClient({ connection: 'file::memory:' });\n${code}\nexport {};\n`;
+  const source = `import { createClient } from '../fixtures/client.ts';\nconst db = createClient({ connection: 'postgresql://u:p@localhost/app' });\n${code}\nexport {};\n`;
   const p = program({ [errorsFile]: source });
   return ts.getPreEmitDiagnostics(p, p.getSourceFile(errorsFile)).map((d) => {
     return ts.flattenDiagnosticMessageText(d.messageText, "\n");

@@ -4,7 +4,8 @@ description: Update records, upsert, atomic field operations, and bulk updates.
 
 # Update
 
-`update` returns the record actually written and accepts `select`, `include`, and `omit`. Creating records is covered in [Create](./create.md), deletes in [Delete](./delete.md).
+- `update` returns the record actually written and accepts `select`, `include`, and `omit`.
+- Creating records is covered in [Create](./create.md), deletes in [Delete](./delete.md).
 
 ## Single Record
 
@@ -34,11 +35,14 @@ const user = await db.user.upsert({
 | Single native statement            | Only scalar fields are written; the unique key value in `create` equals the one in `where`; the model has no soft delete and no foreign key check against a soft-deleted model. On MySQL it additionally requires that the inserted record can only conflict on the unique key named by `where`, and that `update` leaves that key unchanged |
 | Read-then-write in one transaction | All other cases, including nested writes and soft-deleted models                                                                                                                                                                                                                                                                             |
 
-The native statement is `ON CONFLICT DO UPDATE` on PostgreSQL (conflict target limited to the unique constraint named by `where`, so other unique conflicts still error), and `ON DUPLICATE KEY UPDATE` on MySQL, which fires on any unique key conflict. An upsert never restores a soft-deleted record: the unique key is still occupied, so it fails like any other write to a deleted record.
+- The native statement is `ON CONFLICT DO UPDATE` on PostgreSQL (conflict target limited to the unique constraint named by `where`, so other unique conflicts still error), and `ON DUPLICATE KEY UPDATE` on MySQL, which fires on any unique key conflict.
+- An upsert never restores a soft-deleted record: the unique key is still occupied, so it fails like any other write to a deleted record.
 
-::: warning Concurrent creates
-The native statement is concurrency-safe by database guarantee. The read-then-write path may hit unique or transaction conflicts on the first concurrent create; the ORM does not retry automatically, and callers can retry the whole transaction.
-:::
+- **Warning: Concurrent creates**
+
+- The native statement is concurrency-safe by database guarantee.
+- The read-then-write path may hit unique or transaction conflicts on the first concurrent create
+- The ORM does not retry automatically, and callers can retry the whole transaction.
 
 ## Atomic Field Updates
 

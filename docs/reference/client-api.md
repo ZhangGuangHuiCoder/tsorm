@@ -4,7 +4,8 @@ description: All methods, parameters, and return values provided by the generate
 
 # Client API
 
-Every member the generated client provides; usage and examples are in the [Client](../client/overview.md) chapter.
+- Every member the generated client provides
+- Usage and examples are in the [Client](../client/overview.md) chapter.
 
 ## Client Methods
 
@@ -18,11 +19,12 @@ Every member the generated client provides; usage and examples are in the [Clien
 | `$extend`       | A new client instance      | Extend the client with extra `virtuals` and `omit` layered on top of the current ones; the extended client shares the connection, transactions and close, see [Extensions](../client/extensions.md) |
 | `$close`        | `Promise<void>`            | Wait for in-flight requests, then close connections; a client that never connected closes without connecting                                                                                        |
 
-The `tx` of a transaction callback provides the model methods, `$clear`, `$queryRaw`, and `$executeRaw`.
+- The `tx` of a transaction callback provides the model methods, `$clear`, `$queryRaw`, and `$executeRaw`.
 
 ## Read Methods
 
-All model methods are asynchronous; tables show results after `await`, with `T` depending on the projection (`select`, or `include` combined with `omit`).
+- All model methods are asynchronous
+- Tables show results after `await`, with `T` depending on the projection (`select`, or `include` combined with `omit`).
 
 | Method              | Main parameters                                                                    | Return value                   |
 | ------------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
@@ -50,7 +52,10 @@ All model methods are asynchronous; tables show results after `await`, with `T` 
 | `delete`              | `where` (unique key), projection                     | `T`                 |
 | `deleteMany`          | `where`                                              | `{ count: number }` |
 
-On MySQL, `createManyAndReturn` and `updateManyAndReturn` are per-row writes in a transaction; see [Create](../client/create.md#database-differences) and [Update](../client/update.md#database-differences). Top-level bulk updates, deletes, and restores require a non-empty `where`; for `maxAffected` and whole-table deletion see [Write Safety](../client/overview.md#write-safety), and nested operations use the [parent relation scope](../client/relation-writes.md#scope).
+- On MySQL, `createManyAndReturn` and `updateManyAndReturn` are per-row writes in a transaction
+- See [Create](../client/create.md#database-differences) and [Update](../client/update.md#database-differences).
+- Top-level bulk updates, deletes, and restores require a non-empty `where`
+- For `maxAffected` and whole-table deletion see [Write Safety](../client/overview.md#write-safety), and nested operations use the [parent relation scope](../client/relation-writes.md#scope).
 
 ## Soft Delete Methods
 
@@ -76,7 +81,9 @@ On MySQL, `createManyAndReturn` and `updateManyAndReturn` are per-row writes in 
 
 ## Package Entrypoints
 
-The six tables below are the complete public symbol set of each entrypoint; `type` marks a type-only export. `@internal` source symbols, adapter pool-connection interfaces, and the PostgreSQL literal helper are outside this contract.
+- The six tables below are the complete public symbol set of each entrypoint
+- `type` marks a type-only export.
+- `@internal` source symbols, adapter pool-connection interfaces, and the PostgreSQL literal helper are outside this contract.
 
 <!-- exports:root -->
 
@@ -166,7 +173,7 @@ The six tables below are the complete public symbol set of each entrypoint; `typ
 
 ## Generated Types
 
-For each model, the generated client exports `<Model>Row`, `<Model>Create`, `<Model>Update`, `<Model>ScalarCreate`, `<Model>ScalarUpdate`, and `<Model>Unique`, for example `UserRow`.
+- For each model, the generated client exports `<Model>Row`, `<Model>Create`, `<Model>Update`, `<Model>ScalarCreate`, `<Model>ScalarUpdate`, and `<Model>Unique`, for example `UserRow`.
 
 ## Next Steps
 

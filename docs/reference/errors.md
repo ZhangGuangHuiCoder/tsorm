@@ -4,7 +4,9 @@ description: Error codes and meanings of OrmError, MigrationError, and SchemaErr
 
 # Error Codes
 
-The ORM defines three error types; the first two distinguish causes by error code. Callback errors and some underlying failures may propagate unchanged.
+- The ORM defines three error types
+- The first two distinguish causes by error code.
+- Callback errors and some underlying failures may propagate unchanged.
 
 | Error type       | Source              | How to tell                  |
 | ---------------- | ------------------- | ---------------------------- |
@@ -12,7 +14,7 @@ The ORM defines three error types; the first two distinguish causes by error cod
 | `MigrationError` | Migration tool      | `error.code`                 |
 | `SchemaError`    | Model parsing       | `error.line`, `error.column` |
 
-A database error's `cause` keeps the original driver error, which may contain sensitive input values.
+- A database error's `cause` keeps the original driver error, which may contain sensitive input values.
 
 ## Client Errors
 
@@ -78,11 +80,14 @@ A database error's `cause` keeps the original driver error, which may contain se
 | `SCHEMA_NOT_FOUND`   | The PostgreSQL target schema does not exist         |
 | `DATABASE_ERROR`     | Other unclassified database errors                  |
 
-Raised by the first database operation (when the client connects); `createClient` itself does not connect. `DATABASE_NOT_EMPTY` here is thrown by migration commands as a `MigrationError` (see [Execution](#execution)), not by a client query — listed because migration commands often run from client startup code.
+- Raised by the first database operation (when the client connects)
+- `createClient` itself does not connect.
+- `DATABASE_NOT_EMPTY` here is thrown by migration commands as a `MigrationError` (see [Execution](#execution)), not by a client query — listed because migration commands often run from client startup code.
 
 ## Migration Errors
 
-Migration commands throw `MigrationError`; the CLI prints `Error: <code>` with a description and exits 1.
+- Migration commands throw `MigrationError`
+- The CLI prints `Error: <code>` with a description and exits 1.
 
 ### Connection
 

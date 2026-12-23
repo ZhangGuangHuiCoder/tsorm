@@ -4,7 +4,7 @@ description: 声明 JSON 字段的结构，在读写时校验，并区分 SQL NU
 
 # 类型化 JSON
 
-`json<T>` 字段在编译期提供类型，并在读写时校验结构。
+- `json<T>` 字段在编译期提供类型，并在读写时校验结构。
 
 ## 声明
 
@@ -22,14 +22,15 @@ model Account {
 }
 ```
 
-支持的结构包括对象、可选字段、数组、字面量联合、`null`、`Record<string, T>` 和类型引用。
+- 支持的结构包括对象、可选字段、数组、字面量联合、`null`、`Record<string, T>` 和类型引用。
 
 ## 校验
 
 - 拒绝未知的对象属性和错误的类型。
 - 拒绝非有限数、`Date`、`BigInt`、稀疏数组、访问器和自定义序列化，不会调用 getter，嵌套最多 64 层。
 
-输入错误会报告字段路径（`VALIDATION`）。数据库中已有的值不符合结构时，报 `INVALID_DATABASE_VALUE`。
+- 输入错误会报告字段路径（`VALIDATION`）。
+- 数据库中已有的值不符合结构时，报 `INVALID_DATABASE_VALUE`。
 
 ## 区分 NULL
 
@@ -47,7 +48,7 @@ await db.account.update({
 | `DbNull` 或 `null` | SQL `NULL`         | 字段可空                                              |
 | `JsonNull`         | JSON 字面量 `null` | JSON 类型本身包含 `null`，例如 `json<string \| null>` |
 
-读取时，两者都映射为 JavaScript 的 `null`。
+- 读取时，两者都映射为 JavaScript 的 `null`。
 
 ## 存储
 

@@ -4,7 +4,8 @@ description: 创建单条和多条记录，返回写入结果与数据库差异�
 
 # 新增
 
-`create` 返回实际写入的记录，接受 `select`、`include` 和 `omit`。更新见[更新](./update.md)，删除见[删除](./delete.md)。
+- `create` 返回实际写入的记录，接受 `select`、`include` 和 `omit`。
+- 更新见[更新](./update.md)，删除见[删除](./delete.md)。
 
 ## 单条新增
 
@@ -51,7 +52,9 @@ const created = await db.user.createManyAndReturn({
 | `skipDuplicates`      | `ON CONFLICT DO NOTHING` | 逐条执行，只捕获唯一冲突   |
 | `createManyAndReturn` | `RETURNING`              | 事务内逐条插入，按主键读回 |
 
-MySQL / MariaDB 适配器不使用 `RETURNING`：自增主键按 `insertId` 读回，其余记录按传入的主键读回，且 MySQL 不用 `INSERT IGNORE`，以免吞掉无效值、非空或外键错误。软删除模型的唯一约束包含已删除的记录，`skipDuplicates` 不会恢复它们；指向软删除模型的外键在去重前仍需通过引用校验，见[软删除](../schema/soft-delete.md)。
+- MySQL / MariaDB 适配器不使用 `RETURNING`：自增主键按 `insertId` 读回，其余记录按传入的主键读回，且 MySQL 不用 `INSERT IGNORE`，以免吞掉无效值、非空或外键错误。
+- 软删除模型的唯一约束包含已删除的记录，`skipDuplicates` 不会恢复它们
+- 指向软删除模型的外键在去重前仍需通过引用校验，见[软删除](../schema/soft-delete.md)。
 
 ## 下一步
 

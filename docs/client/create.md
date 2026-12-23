@@ -4,7 +4,8 @@ description: Create single and multiple records, return written rows, and databa
 
 # Create
 
-`create` returns the record actually written and accepts `select`, `include`, and `omit`. Updates are covered in [Update](./update.md), deletes in [Delete](./delete.md).
+- `create` returns the record actually written and accepts `select`, `include`, and `omit`.
+- Updates are covered in [Update](./update.md), deletes in [Delete](./delete.md).
 
 ## Single Record
 
@@ -51,7 +52,9 @@ const created = await db.user.createManyAndReturn({
 | `skipDuplicates`      | `ON CONFLICT DO NOTHING` | Per-row, catching only unique conflicts                  |
 | `createManyAndReturn` | `RETURNING`              | Per-row insert and primary-key readback in a transaction |
 
-The MySQL / MariaDB adapter does not use `RETURNING`: auto-generated primary keys use `insertId`, other records are read back by their supplied primary key, and MySQL avoids `INSERT IGNORE` so that invalid values, not-null, and foreign key errors are not swallowed. Unique constraints on soft-deleted models include deleted records, so `skipDuplicates` never restores them; foreign keys pointing at soft-deleted models must pass referential validation before deduplication, see [Soft Delete](../schema/soft-delete.md).
+- The MySQL / MariaDB adapter does not use `RETURNING`: auto-generated primary keys use `insertId`, other records are read back by their supplied primary key, and MySQL avoids `INSERT IGNORE` so that invalid values, not-null, and foreign key errors are not swallowed.
+- Unique constraints on soft-deleted models include deleted records, so `skipDuplicates` never restores them
+- Foreign keys pointing at soft-deleted models must pass referential validation before deduplication, see [Soft Delete](../schema/soft-delete.md).
 
 ## Next Steps
 

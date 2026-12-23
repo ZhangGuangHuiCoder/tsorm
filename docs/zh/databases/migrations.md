@@ -4,14 +4,19 @@ description: 用 migrate、deploy、resolve、diff 和 push 管理数据库结�
 
 # 版本化迁移
 
-支持 MySQL / MariaDB 和 PostgreSQL；迁移是纯 SQL 文件。开发阶段会检测手改过的数据库，迁移失败会阻止后续部署。所有标志见 [CLI 选项](../reference/cli/options.md)。
+- 支持 MySQL / MariaDB 和 PostgreSQL
+- 迁移是纯 SQL 文件。
+- 开发阶段会检测手改过的数据库，迁移失败会阻止后续部署。
+- 所有标志见 [CLI 选项](../reference/cli/options.md)。
 
 ## 快速开始
 
-把 `DATABASE_URL` 指向目标数据库，`schema.orm` 为默认模型文件：
+- 把 `DATABASE_URL` 指向目标数据库
+- 未设置时从工作目录的 `.env` 读取 `DATABASE_URL`。
+- `schema.orm` 为默认模型文件：
 
 ```bash
-export DATABASE_URL=postgresql://postgres:test_password@127.0.0.1:5432/app
+export DATABASE_URL=postgresql://postgres@127.0.0.1:5432/demo
 
 tsorm migrate          # 开发：生成并应用迁移
 tsorm deploy           # 上线：应用待执行的迁移
@@ -19,7 +24,8 @@ tsorm deploy           # 上线：应用待执行的迁移
 
 ## 默认值
 
-默认使用 `DATABASE_URL`、`schema.orm` 和 schema 文件旁的 `migrations/` 目录。用 `--schema` 覆盖模型文件位置，见[选项与行为](../reference/cli/options.md)。
+- 默认使用 `DATABASE_URL`、`schema.orm` 和 schema 文件旁的 `migrations/` 目录。
+- 用 `--schema` 覆盖模型文件位置，见[选项与行为](../reference/cli/options.md)。
 
 ## migrate
 
@@ -27,11 +33,18 @@ tsorm deploy           # 上线：应用待执行的迁移
 tsorm migrate
 ```
 
-按顺序执行：数据库不存在则创建；检查[漂移](#漂移与重置)、失败或被修改的迁移，需要重置时询问确认；应用待执行的迁移；再将模型与历史比对，应用新的 `migrations/<timestamp>_<name>.sql`（无变更时输出 `Already in sync`）。`--create-only` 只写入新文件而不应用，但仍处理漂移/重置并应用既有待执行迁移；风险仍会评估和输出，只是不阻止生成或询问确认。只想生成 SQL、不修改目标业务数据库时请用 `diff`。
+- 按顺序执行：数据库不存在则创建
+- 检查[漂移](#漂移与重置)、失败或被修改的迁移，需要重置时询问确认
+- 应用待执行的迁移
+- 再将模型与历史比对，应用新的 `migrations/<timestamp>_<name>.sql`（无变更时输出 `Already in sync`）。
+- `--create-only` 只写入新文件而不应用，但仍处理漂移/重置并应用既有待执行迁移
+- 风险仍会评估和输出，只是不阻止生成或询问确认。
+- 只想生成 SQL、不修改目标业务数据库时请用 `diff`。
 
-::: danger 仅用于开发数据库
-`migrate` 可能清空目标数据库。生产环境请改用 `deploy`。
-:::
+- **危险：仅用于开发数据库**
+
+- `migrate` 可能清空目标数据库。
+- 生产环境请改用 `deploy`。
 
 ### 需要确认的变更
 
@@ -40,7 +53,7 @@ tsorm migrate
 | 数据丢失 | 删除非空表或有值的列、修改有值列的类型、在有数据的表上新增唯一约束 | 终端中确认；非交互环境需要 `--force` |
 | 无法执行 | 在非空表中新增无默认值的必填列、把含 `NULL` 的列改为必填           | 报 `UNEXECUTABLE_MIGRATION`          |
 
-需要手工改写 SQL 的场景（重命名列、回填数据）先生成文件（重命名字段会生成删除加新增，需手工改成 rename 才能保留数据）：
+- 需要手工改写 SQL 的场景（重命名列、回填数据）先生成文件（重命名字段会生成删除加新增，需手工改成 rename 才能保留数据）：
 
 ```bash
 tsorm migrate --name rename_column --create-only
@@ -55,11 +68,16 @@ tsorm deploy --check   # 只检查，不执行
 tsorm deploy           # 应用待执行的迁移
 ```
 
-按时间戳顺序应用待执行迁移，不询问确认。数据库不存在则创建；没有[基线](#接入已有数据库)时抛出 `DATABASE_NOT_EMPTY`，存在失败迁移时抛出 `FAILED_MIGRATIONS`（先用 `resolve` 处理），已应用文件被改动时仅输出警告。`--check` 是只读检查：最新返回 0，否则返回 1——适合用作 CI 部署前检查。
+- 按时间戳顺序应用待执行迁移，不询问确认。
+- 数据库不存在则创建
+- 没有[基线](#接入已有数据库)时抛出 `DATABASE_NOT_EMPTY`，存在失败迁移时抛出 `FAILED_MIGRATIONS`（先用 `resolve` 处理），已应用文件被改动时仅输出警告。
+- `--check` 是只读检查：最新返回 0，否则返回 1——适合用作 CI 部署前检查。
 
 ## resolve
 
-迁移失败会阻止后续部署。先检查数据库、修复其真实状态；`resolve` 只更新历史，不执行迁移 SQL：
+- 迁移失败会阻止后续部署。
+- 先检查数据库、修复其真实状态
+- `resolve` 只更新历史，不执行迁移 SQL：
 
 | 实际状态                         | 后续操作                                                     |
 | -------------------------------- | ------------------------------------------------------------ |
@@ -67,18 +85,21 @@ tsorm deploy           # 应用待执行的迁移
 | 迁移的全部变更已手动补完         | `tsorm resolve --applied <名称>`                             |
 | 已有结构与初始迁移一致           | 使用 `--applied` 登记[基线](#接入已有数据库)                 |
 
-`--rolled-back` 不会撤销 DDL；`--applied` 不会校验结构是否与 SQL 一致。
+- `--rolled-back` 不会撤销 DDL
+- `--applied` 不会校验结构是否与 SQL 一致。
 
 | 数据库          | 失败边界                                                               |
 | --------------- | ---------------------------------------------------------------------- |
 | PostgreSQL      | 整个脚本作为一次多语句查询发送；脚本未自行引入事务边界时使用隐式事务。 |
 | MySQL / MariaDB | DDL 隐式提交，失败前的变更可能保留，需检查后手动补完或撤销。           |
 
-工具不会还原任何数据库快照；部署前请自行备份，并审查手写的 SQL。
+- 工具不会还原任何数据库快照
+- 部署前请自行备份，并审查手写的 SQL。
 
 ## diff
 
-`diff` 不会修改目标业务数据库，但通常会使用[影子库](#影子库)。默认输出「迁移历史 → 模型」的 SQL，即下一次 `migrate` 会生成的内容：
+- `diff` 不会修改目标业务数据库，但通常会使用[影子库](#影子库)。
+- 默认输出「迁移历史 → 模型」的 SQL，即下一次 `migrate` 会生成的内容：
 
 ```bash
 tsorm diff                          # 迁移历史 → 模型
@@ -87,7 +108,9 @@ tsorm diff --from empty > init.sql  # 完整建表 SQL
 tsorm diff --check                  # 只输出摘要，有差异时返回 2
 ```
 
-`--from empty --to schema` 可离线生成 DDL；其他源组合可能使用影子库——来源选项见 [CLI 选项](../reference/cli/options.md)。`tsorm diff --check` 可在 CI 中发现漏提交的迁移。
+- `--from empty --to schema` 可离线生成 DDL
+- 其他源组合可能使用影子库——来源选项见 [CLI 选项](../reference/cli/options.md)。
+- `tsorm diff --check` 可在 CI 中发现漏提交的迁移。
 
 ## push
 
@@ -95,11 +118,14 @@ tsorm diff --check                  # 只输出摘要，有差异时返回 2
 tsorm push
 ```
 
-不生成迁移文件，直接把数据库同步到与模型一致，适合本地原型。`--force` 接受数据丢失风险，`--reset` 先清空数据。持久业务数据请先登记[基线](#接入已有数据库)再用 `migrate` / `deploy`。
+- 不生成迁移文件，直接把数据库同步到与模型一致，适合本地原型。
+- `--force` 接受数据丢失风险，`--reset` 先清空数据。
+- 持久业务数据请先登记[基线](#接入已有数据库)再用 `migrate` / `deploy`。
 
 ## 漂移与重置
 
-漂移指开发库与迁移历史不一致，例如手工创建了表。`migrate` 会列出差异并询问确认后再重置：
+- 漂移指开发库与迁移历史不一致，例如手工创建了表。
+- `migrate` 会列出差异并询问确认后再重置：
 
 ```text
 Drift detected: Your database schema is not in sync with your migration history.
@@ -108,15 +134,17 @@ Drift detected: Your database schema is not in sync with your migration history.
   - manual
 ```
 
-主动重置：`tsorm migrate --reset` 会清空全部表和数据，重新应用所有迁移，再照常检查模型变更。
+- 主动重置：`tsorm migrate --reset` 会清空全部表和数据，重新应用所有迁移，再照常检查模型变更。
 
 ## 忽略的表
 
-一旦 schema 声明了 `ignore` 表（见[忽略表](../schema/overview.md#忽略表)）：漂移检测、`diff` 和 `push` 不会生成删除它们的语句；`--reset` 只删除本 schema 的表和视图（PostgreSQL 逐表 `DROP ... CASCADE`）；`deploy` 判断空库时不计入被忽略的表。
+- 一旦 schema 声明了 `ignore` 表（见[忽略表](../schema/overview.md#忽略表)）：漂移检测、`diff` 和 `push` 不会生成删除它们的语句
+- `--reset` 只删除本 schema 的表和视图（PostgreSQL 逐表 `DROP ... CASCADE`）
+- `deploy` 判断空库时不计入被忽略的表。
 
 ## 接入已有数据库
 
-先确认 `tsorm diff --from database --check` 返回 0，再登记基线：
+- 先确认 `tsorm diff --from database --check` 返回 0，再登记基线：
 
 ```bash
 mkdir -p migrations
@@ -125,7 +153,8 @@ tsorm resolve --applied 00000000000000_init
 tsorm deploy
 ```
 
-`resolve --applied` 只登记，不执行该迁移的 SQL；登记前请审查基线文件，检查与登记使用同一数据库配置。
+- `resolve --applied` 只登记，不执行该迁移的 SQL
+- 登记前请审查基线文件，检查与登记使用同一数据库配置。
 
 ## 迁移文件
 
@@ -137,14 +166,22 @@ migrations/
 └── migration_lock.toml
 ```
 
-文件名为 `<时间戳>_<名称>.sql`：时间戳是 UTC 生成时间 `YYYYMMDDHHMMSS`（14 位），按升序执行；名称中除字母、数字、下划线外的字符都会变成 `_`。迁移名即去掉 `.sql` 的文件名（`resolve` 使用该名称）。尚未应用的文件可手工编辑；不合命名规则的文件抛出 `INVALID_MIGRATION_FILE`。时间戳有问题时不会自动调整，工具抛出 `MIGRATION_TIMESTAMP_CONFLICT`：
+- 文件名为 `<时间戳>_<名称>.sql`：时间戳是 UTC 生成时间 `YYYYMMDDHHMMSS`（14 位），按升序执行
+- 名称中除字母、数字、下划线外的字符都会变成 `_`。
+- 迁移名即去掉 `.sql` 的文件名（`resolve` 使用该名称）。
+- 尚未应用的文件可手工编辑
+- 不合命名规则的文件抛出 `INVALID_MIGRATION_FILE`。
+- 时间戳有问题时不会自动调整，工具抛出 `MIGRATION_TIMESTAMP_CONFLICT`：
 
 | 情况                               | 原因                                                 | 处理                         |
 | ---------------------------------- | ---------------------------------------------------- | ---------------------------- |
 | 两个文件的时间戳相同               | 多人在同一秒生成，或手动命名重复                     | 修改其中一个文件的时间戳     |
 | 新迁移的时间戳不大于最新的已有文件 | 同一秒内连续生成、系统时钟偏差、手动写了未来的时间戳 | 稍后重试，或检查时钟和文件名 |
 
-`migration_lock.toml` 记录数据库类型；切换类型会抛出 `PROVIDER_MISMATCH`。请把整个目录提交到版本控制。迁移记录保存在数据库的 `_tsorm_migrations` 表中（有[表前缀](../schema/overview.md#表前缀)时为 `<前缀>_tsorm_migrations`）：
+- `migration_lock.toml` 记录数据库类型
+- 切换类型会抛出 `PROVIDER_MISMATCH`。
+- 请把整个目录提交到版本控制。
+- 迁移记录保存在数据库的 `_tsorm_migrations` 表中（有[表前缀](../schema/overview.md#表前缀)时为 `<前缀>_tsorm_migrations`）：
 
 | 列                          | 说明                                           |
 | --------------------------- | ---------------------------------------------- |
@@ -156,14 +193,17 @@ migrations/
 
 ## 影子库
 
-影子数据源每次使用前都会被清空，必须专用于迁移：MySQL / MariaDB 要求不同的数据库名，PostgreSQL 要求不同的数据库名或 schema——即使主机不同也拒绝相同的命名空间，因此改写凭据、默认端口或 URL 方案不算隔离。`migrate` 和大多数 `diff` 来源组合需要它来重放迁移；在 MySQL 和 PostgreSQL 上 `push` 也需要。
+- 影子数据源每次使用前都会被清空，必须专用于迁移：MySQL / MariaDB 要求不同的数据库名，PostgreSQL 要求不同的数据库名或 schema——即使主机不同也拒绝相同的命名空间，因此改写凭据、默认端口或 URL 方案不算隔离。
+- `migrate` 和大多数 `diff` 来源组合需要它来重放迁移
+- 在 MySQL 和 PostgreSQL 上 `push` 也需要。
 
 | 数据库     | 默认行为                                                | 权限要求              |
 | ---------- | ------------------------------------------------------- | --------------------- |
 | PostgreSQL | 在同一服务器上创建 `tsorm_shadow_db_<随机值>`，用完删除 | `CREATEDB` 或超级用户 |
 | MySQL      | 同上                                                    | 建库和删库权限        |
 
-没有建库权限时，用 `SHADOW_DATABASE_URL` 指向一个专用空库；它每次使用前都会被清空，切勿指向真实数据。
+- 没有建库权限时，用 `SHADOW_DATABASE_URL` 指向一个专用空库
+- 它每次使用前都会被清空，切勿指向真实数据。
 
 ## 设计说明
 
@@ -171,7 +211,7 @@ migrations/
 
 ## 程序 API
 
-见[在代码中调用](../reference/cli/programmatic.md)了解函数形式、选项和部署检查。
+- 见[在代码中调用](../reference/cli/programmatic.md)了解函数形式、选项和部署检查。
 
 ## 下一步
 

@@ -4,11 +4,13 @@ description: 在 create 和 update 中嵌套写入关联记录，以及各操作
 
 # 关系写入
 
-嵌套写入与父记录写入、结果投影使用同一个事务，任一步失败都会全部回滚。递归深度最多 8 层。
+- 嵌套写入与父记录写入、结果投影使用同一个事务，任一步失败都会全部回滚。
+- 递归深度最多 8 层。
 
 ## 在 create 中写入
 
-`create` 输入支持 `create`、`connect` 和 `connectOrCreate`；多条直接外键关系还支持 `createMany`。
+- `create` 输入支持 `create`、`connect` 和 `connectOrCreate`
+- 多条直接外键关系还支持 `createMany`。
 
 ```ts
 await db.user.create({
@@ -39,7 +41,8 @@ await db.user.create({
 });
 ```
 
-必需关系通过外键字段（如 `authorId`）或关系字段（如 `author`）赋值，二者只能选其一。`connectOrCreate` 在找不到 `where` 指定的记录时创建，并发时仍可能遇到唯一冲突。
+- 必需关系通过外键字段（如 `authorId`）或关系字段（如 `author`）赋值，二者只能选其一。
+- `connectOrCreate` 在找不到 `where` 指定的记录时创建，并发时仍可能遇到唯一冲突。
 
 ## 在 update 中写入
 
@@ -78,7 +81,8 @@ await db.post.update({
 | `deleteMany`      | —                    | 过滤条件或数组                                |
 | `createMany`      | —                    | `{ data, skipDuplicates? }`，仅限直接外键关系 |
 
-单条关系一次只能指定一个操作。多条关系可以组合多个操作，同一请求也可以更新多个关系字段。
+- 单条关系一次只能指定一个操作。
+- 多条关系可以组合多个操作，同一请求也可以更新多个关系字段。
 
 ```ts
 await db.user.update({
@@ -101,9 +105,10 @@ await db.post.update({
 
 ### 执行顺序
 
-同一多条关系上的操作按以下顺序执行，每个操作都会重新读取当前关联：`set` → `disconnect` → `delete` → `deleteMany` → `connect` → `connectOrCreate` → `create` → `createMany` → `update` → `updateMany` → `upsert`
+- 同一多条关系上的操作按以下顺序执行，每个操作都会重新读取当前关联：`set` → `disconnect` → `delete` → `deleteMany` → `connect` → `connectOrCreate` → `create` → `createMany` → `update` → `updateMany` → `upsert`
 
-嵌套 `upsert` 数组也按顺序执行，使用前序项完成后的关联状态。内部关联检查与主键查询不受全局 `omit` 影响。
+- 嵌套 `upsert` 数组也按顺序执行，使用前序项完成后的关联状态。
+- 内部关联检查与主键查询不受全局 `omit` 影响。
 
 ## 规则
 
@@ -123,9 +128,9 @@ await db.post.update({
 
 - 嵌套 `updateMany` 只接受标量更新；`createMany` 用于直接外键关系，数据中只包含标量字段。
 
-::: warning 并发唯一冲突
-`connectOrCreate` 和嵌套 `upsert` 可能回退到事务内先读后写，因此仍可能遇到并发唯一冲突。
-:::
+- **警告：并发唯一冲突**
+
+- `connectOrCreate` 和嵌套 `upsert` 可能回退到事务内先读后写，因此仍可能遇到并发唯一冲突。
 
 ## 下一步
 

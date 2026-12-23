@@ -4,6 +4,7 @@ import mariadb from "mariadb";
 import pg from "pg";
 import { providerFor } from "../../src/adapters/registry.js";
 import { modified } from "../../src/migrations/history.js";
+import { isTypeWidening } from "../../src/migrations/diff.js";
 
 // Stub external I/O to verify ORM-owned cleanup after migration failures.
 describe("migration provider lifecycle", () => {
@@ -146,6 +147,65 @@ describe("migration provider lifecycle", () => {
       };
       expect(modified({ checksum: hash(stored) } as any, { sql: local } as any)).toBe(false);
       expect(modified({ checksum: hash(stored) } as any, { sql: local + "SELECT 3;" } as any)).toBe(true);
+    }
+  });
+
+  test("unsigned integer widening only accepts targets covering the full source range", () => {
+    expect(isTypeWidening("int unsigned", "bigint unsigned")).toBe(true);
+    expect(isTypeWidening("int unsigned", "bigint")).toBe(true);
+    expect(isTypeWidening("smallint unsigned", "int unsigned")).toBe(true);
+    expect(isTypeWidening("int(10) unsigned", "int(11) unsigned")).toBe(true);
+    expect(isTypeWidening("int unsigned", "bigint unsigned zerofill")).toBe(true);
+    expect(isTypeWidening("bigint unsigned", "bigint unsigned")).toBe(true);
+    expect(isTypeWidening("int", "int unsigned")).toBe(false);
+    expect(isTypeWidening("int unsigned", "int")).toBe(false);
+    expect(isTypeWidening("int", "bigint unsigned")).toBe(false);
+    expect(isTypeWidening("bigint unsigned", "bigint")).toBe(false);
+    expect(isTypeWidening("decimal(18,2)", "decimal")).toBe(false);
+    expect(isTypeWidening("decimal", "decimal(18,2)")).toBe(false);
+    expect(isTypeWidening("decimal(5,2)", "decimal(10,2)")).toBe(true);
+    expect(isTypeWidening("float", "double unsigned")).toBe(false);
+    expect(isTypeWidening("float unsigned", "double")).toBe(true);
+  });
+
+  test("MySQL introspection preserves unsigned and zerofill modifiers in column types", async () => {
+    const original = mariadb.createConnection;
+    const createTable = [
+      "CREATE TABLE `T` (",
+      "  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,",
+      "  `total` bigint(20) unsigned zerofill DEFAULT NULL,",
+      "  `amount` decimal(10,2) unsigned DEFAULT NULL,",
+      "  `mood` enum('a)b','it''s') DEFAULT NULL,",
+      "  `name` varchar(255) NOT NULL,",
+      "  PRIMARY KEY (`id`)",
+      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin",
+    ].join("\n");
+    mariadb.createConnection = (async () => ({
+      async query(sql: string) {
+        if (sql.startsWith("SET SESSION")) {
+          return [];
+        }
+        if (sql.startsWith("SELECT TABLE_NAME")) {
+          return [{ name: "T" }];
+        }
+        if (sql.startsWith("SHOW CREATE TABLE")) {
+          return [{ "Create Table": createTable }];
+        }
+        return [];
+      },
+      async end() {},
+    })) as unknown as typeof mariadb.createConnection;
+    try {
+      const provider = await providerFor("mysql://u:p@host/app");
+      const conn = await provider.connect(provider.parseDatasource("mysql://u:p@host/app", "."));
+      try {
+        const table = (await provider.introspect(conn)).tables.T;
+        expect(table.columns.map((c) => c.type)).toEqual(["int(11) unsigned", "bigint(20) unsigned zerofill", "decimal(10,2) unsigned", "enum('a)b','it''s')", "varchar(255)"]);
+      } finally {
+        await conn.close();
+      }
+    } finally {
+      mariadb.createConnection = original;
     }
   });
 });

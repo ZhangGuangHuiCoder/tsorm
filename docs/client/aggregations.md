@@ -4,7 +4,7 @@ description: Compute statistics with aggregate and groupBy.
 
 # Aggregations
 
-`aggregate` computes statistics over a set of records, and `groupBy` first groups records by fields and then computes per group.
+- `aggregate` computes statistics over a set of records, and `groupBy` first groups records by fields and then computes per group.
 
 ## aggregate
 
@@ -25,7 +25,8 @@ const totals = await db.post.aggregate({
 | `_sum`, `_avg` | Numeric fields                                              | `null`        |
 | `_min`, `_max` | Any field except JSON; `boolean` compares as `false < true` | `null`        |
 
-`orderBy`, `skip`, and `take` apply to the input records before aggregation. At least one aggregation must be selected.
+- `orderBy`, `skip`, and `take` apply to the input records before aggregation.
+- At least one aggregation must be selected.
 
 ## Numeric Result Types
 
@@ -35,7 +36,8 @@ const totals = await db.post.aggregate({
 | `bigint`        | `string \| null` | `string \| null` |
 | `decimal`       | `string \| null` | `string \| null` |
 
-String results avoid converting bigint and decimal aggregates to JavaScript numbers. Decimal `having` thresholds accept strings or finite numbers and are not limited by the source column's precision/scale.
+- String results avoid converting bigint and decimal aggregates to JavaScript numbers.
+- Decimal `having` thresholds accept strings or finite numbers and are not limited by the source column's precision/scale.
 
 ## groupBy
 

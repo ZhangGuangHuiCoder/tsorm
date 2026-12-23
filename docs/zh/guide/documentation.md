@@ -4,7 +4,7 @@ description: 按任务查找文档，了解各类内容的维护位置。
 
 # 文档导航
 
-首次接入请从[快速开始](./getting-started.md)开始，之后按当前任务阅读。
+- 首次接入请从[快速开始](./getting-started.md)开始，之后按当前任务阅读。
 
 | 任务           | 阅读内容                                                                                                                        |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,11 +14,11 @@ description: 按任务查找文档，了解各类内容的维护位置。
 | 协调多步操作   | [事务](../client/transactions.md)、[原生 SQL](../client/raw-sql.md)                                                             |
 | 连接与部署     | [数据库能力](../databases/overview.md)、[适配器](../databases/adapters/overview.md)、[版本化迁移](../databases/migrations.md)   |
 | 查询接口与错误 | [客户端 API](../reference/client-api.md)、[CLI](../reference/cli/overview.md)、[错误码](../reference/errors.md)                 |
-| 维护仓库       | [开发与验证](./development.md)、[完整示例](./examples.md)、[VS Code 扩展](./vscode.md)                                          |
+| 编辑器支持     | [VS Code 扩展](./vscode.md)                                                                                                            |
 
 ## 分类标准
 
-- **入门与开发**：环境配置、完整示例与贡献流程。
+- **入门指南**：环境配置与编辑器支持。
 - **模型定义**：`schema.orm` 中的声明——字段、约束、关系、类型化 JSON、软删除。
 - **客户端**：查询、写入、事务与运行时配置。
 - **数据库**：物理类型映射、适配器配置与迁移工作流。

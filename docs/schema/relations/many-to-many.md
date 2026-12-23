@@ -4,13 +4,15 @@ description: Declare a many-to-many relation in schema.orm with an implicit join
 
 # Many-to-Many
 
-A many-to-many relation links many rows on one side to many rows on the other, such as posts carrying tags. Neither side can hold the link in a single column, so the ORM stores it in a separate join table.
+- A many-to-many relation links many rows on one side to many rows on the other, such as posts carrying tags.
+- Neither side can hold the link in a single column, so the ORM stores it in a separate join table.
 
 ## Definition
 
-The owning side declares `tags: Tag[]` without `@via`; the inverse uses `posts: Post[] @via(tags)`.
+- The owning side declares `tags: Tag[]` without `@via`
+- The inverse uses `posts: Post[] @via(tags)`.
 
-The join table is derived from the declaration:
+- The join table is derived from the declaration:
 
 - The table name is `_Model_field`, so `Post.tags` produces `_Post_tags`. It has two columns, `sourceId` pointing at the owning model and `targetId` at the other one; in `_Post_tags` they point at `Post` and `Tag`.
 - Both columns form the primary key, so the same pair cannot be linked twice.
@@ -31,7 +33,8 @@ model Tag {
 }
 ```
 
-Both sides support collection queries and nested relation operations, but not nested `createMany`; see [Relation Writes](../../client/relation-writes.md):
+- Both sides support collection queries and nested relation operations, but not nested `createMany`
+- See [Relation Writes](../../client/relation-writes.md):
 
 ```ts
 await db.post.findMany({

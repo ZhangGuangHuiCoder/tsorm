@@ -39,7 +39,7 @@
     },
     {
       "name": "storage.modifier.orm",
-      "match": "@@?\\b(id|auto|unique|updatedAt|map|via|relation|index|softDelete)\\b"
+      "match": "@@?\\b(id|auto|unique|unsigned|updatedAt|map|via|relation|index|softDelete)\\b"
     },
     {
       "comment": "@relation(field: x) 的值是本模型的列名，不是类型。",

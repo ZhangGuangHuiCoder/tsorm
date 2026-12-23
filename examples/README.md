@@ -12,5 +12,3 @@ bun run example pgsql
 ```
 
 每次运行都会重新生成 `client.ts`（git 忽略）；不带数据库参数时只生成。示例启动时通过迁移 API 的 `push` 建表并 `reset`，可重复运行。
-
-完整说明、阶段划分与覆盖内容见 [完整示例文档](../docs/zh/guide/examples.md)。

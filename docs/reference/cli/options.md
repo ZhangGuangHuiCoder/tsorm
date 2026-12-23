@@ -4,7 +4,7 @@ description: Every tsorm CLI option, environment variable, exit code, and confir
 
 # Options & Behavior
 
-Each command accepts the options listed in the [Commands](./overview.md#commands) table.
+- Each command accepts the options listed in the [Commands](./overview.md#commands) table.
 
 ## Options
 
@@ -24,13 +24,15 @@ Each command accepts the options listed in the [Commands](./overview.md#commands
 | `--out <file>`         | `generate`        | `generated/client.ts`                 | Output path for the generated client.                                                                                                                                                                                                                                                                      |
 | `--help`, `-h`         | all               | —                                     | Show usage; after a command (e.g. `tsorm migrate --help`), show that command's usage and options. Help text follows the system language: Chinese when `LC_ALL`, `LC_MESSAGES`, or `LANG` starts with `zh`; when unset or `C`/`POSIX`, the OS UI language. Other output and error codes are always English. |
 
-Unknown options raise an error immediately. Boolean flags (`--create-only`, `--reset`, `--force`, `--check`) only accept their bare form; `--force=false` etc. are rejected. Omit the flag to leave it disabled.
+- Unknown options raise an error immediately.
+- Boolean flags (`--create-only`, `--reset`, `--force`, `--check`) only accept their bare form; `--force=false` etc. are rejected.
+- Omit the flag to leave it disabled.
 
 ## Environment Variables
 
 | Variable                        | Default         | Description                                                                                                                                                                                                                                        |
 | ------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                  | `file:./dev.db` | Database connection; `file:`, `postgresql://`, or `mysql://`                                                                                                                                                                                       |
+| `DATABASE_URL`                  | Required        | Database connection: `postgresql://` or `mysql://`. When unset in the environment, falls back to `.env` in the working directory                                                                                                                   |
 | `SHADOW_DATABASE_URL`           | None            | A dedicated shadow database, for when you lack create-database permission                                                                                                                                                                          |
 | `CI`                            | None            | When set, nothing is asked; steps needing confirmation must add `--force`                                                                                                                                                                          |
 | `LC_ALL`, `LC_MESSAGES`, `LANG` | None            | System language, checked in this order; when it starts with `zh` the help text is Chinese, and when unset or `C`/`POSIX` it falls back to the OS UI language (Linux has no desktop language setting and stays English). Other output is unaffected |
@@ -45,7 +47,9 @@ Unknown options raise an error immediately. Boolean flags (`--create-only`, `--r
 
 ## Interactivity
 
-Reset and data-loss confirmations are prompted only in an interactive terminal. In non-interactive environments (stdin or stdout is not a terminal, or `CI` is set), confirmations raise `NON_INTERACTIVE`; `--force` skips them.
+- Reset and data-loss confirmations are prompted only in an interactive terminal.
+- In non-interactive environments (stdin or stdout is not a terminal, or `CI` is set), confirmations raise `NON_INTERACTIVE`
+- `--force` skips them.
 
 ## Next Steps
 

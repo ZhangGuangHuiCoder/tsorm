@@ -4,7 +4,7 @@ description: Enable soft delete with @@softDelete, control record visibility, re
 
 # Soft Delete
 
-Soft delete turns a delete into an update of the management field, and default queries no longer return those records.
+- Soft delete turns a delete into an update of the management field, and default queries no longer return those records.
 
 ## Enabling
 
@@ -18,15 +18,17 @@ model Account {
 }
 ```
 
-`@@softDelete()` uses `deletedAt` and adds it when absent. An explicitly selected field must already exist, be nullable `datetime` or `timestamp`, default to `null`, and not be a primary or unique key.
+- `@@softDelete()` uses `deletedAt` and adds it when absent.
+- An explicitly selected field must already exist, be nullable `datetime` or `timestamp`, default to `null`, and not be a primary or unique key.
 
 ## Operations
 
-Use `delete` to mark a record, `restore` to make it visible again, and `forceDelete` to remove it physically. Method results, bulk variants, and `$clear` are documented in [Delete](../client/delete.md#soft-delete).
+- Use `delete` to mark a record, `restore` to make it visible again, and `forceDelete` to remove it physically.
+- Method results, bulk variants, and `$clear` are documented in [Delete](../client/delete.md#soft-delete).
 
 ## Query Visibility
 
-The `deleted` option controls visibility for the current query's model:
+- The `deleted` option controls visibility for the current query's model:
 
 ```ts
 await db.account.findMany({ deleted: "include" });
@@ -39,9 +41,11 @@ await db.account.findMany({ deleted: "only" });
 | `include` | Also return deleted records       |
 | `only`    | Return only deleted records       |
 
-The default exclude applies to lists, unique queries, counts, aggregations, grouping, eager loading, and relation filters.
+- The default exclude applies to lists, unique queries, counts, aggregations, grouping, eager loading, and relation filters.
 
-`deleted` only affects the current model. Relation filter targets always exclude deleted records; eager loading can be configured separately:
+- `deleted` only affects the current model.
+- Relation filter targets always exclude deleted records
+- Eager loading can be configured separately:
 
 ```ts
 await db.account.findMany({
@@ -56,7 +60,7 @@ await db.account.findMany({
 
 ## Unique Constraints
 
-Unique constraints still include deleted records, so a deleted record keeps occupying its unique key.
+- Unique constraints still include deleted records, so a deleted record keeps occupying its unique key.
 
 ## Relations
 
@@ -64,9 +68,9 @@ Unique constraints still include deleted records, so a deleted record keeps occu
 - Eager loading hides deleted targets by default: a missing required relation raises `SOFT_DELETED_RELATION`, an optional one returns `null`.
 - A nested soft delete keeps the link so the record can be restored; explicit `disconnect` and `set` still modify links.
 
-::: warning Deleted records stay readable
-Any caller can read deleted records via `deleted: 'include'` or raw SQL, and raw SQL does not apply the soft-delete policy.
-:::
+- **Warning: Deleted records stay readable**
+
+- Any caller can read deleted records via `deleted: 'include'` or raw SQL, and raw SQL does not apply the soft-delete policy.
 
 ## Next Steps
 

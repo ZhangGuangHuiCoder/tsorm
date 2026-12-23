@@ -4,11 +4,14 @@ description: Configure onDelete and onUpdate on @relation in schema.orm and what
 
 # Referential Actions
 
-Referential actions decide what happens to referencing records when the referenced record is deleted, or when its primary key changes. They are declared on the owning side of a relation.
+- Referential actions decide what happens to referencing records when the referenced record is deleted, or when its primary key changes.
+- They are declared on the owning side of a relation.
 
 ## Definition
 
-`onDelete` and `onUpdate` are options of `@relation`. `onDelete` defaults to `Restrict`; omitted `onUpdate` generates `RESTRICT`.
+- `onDelete` and `onUpdate` are options of `@relation`.
+- `onDelete` defaults to `Restrict`
+- Omitted `onUpdate` generates `RESTRICT`.
 
 | Action     | Behavior                                                                          |
 | ---------- | --------------------------------------------------------------------------------- |
@@ -28,7 +31,8 @@ model Post {
 }
 ```
 
-Deleting a user deletes the posts they authored and clears the `editor` reference on the posts they edited. A user still referenced as an editor can be deleted, because `SetNull` needs a nullable column.
+- Deleting a user deletes the posts they authored and clears the `editor` reference on the posts they edited.
+- A user still referenced as an editor can be deleted, because `SetNull` needs a nullable column.
 
 ## Notes
 

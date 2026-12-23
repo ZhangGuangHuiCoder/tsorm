@@ -6,7 +6,7 @@ description: schema.orm 的字段类型、默认值、字段属性和保留名�
 
 ## 模型基础
 
-每个模型必须有一个主键：单字段主键用 `@id`，复合主键用 `@@id`。
+- 每个模型必须有一个主键：单字段主键用 `@id`，复合主键用 `@@id`。
 
 ```ts
 model User {
@@ -18,7 +18,7 @@ model User {
 }
 ```
 
-字段的完整写法是 `名称[?]: 类型 [= 默认值] [属性...]`，属性写在默认值之后：
+- 字段的完整写法是 `名称[?]: 类型 [= 默认值] [属性...]`，属性写在默认值之后：
 
 ```ts
 model Token {
@@ -44,11 +44,16 @@ model Token {
 | `json<T>`              | 类型化 JSON，见[类型化 JSON](./json.md)                                                    |
 | `bytes`                | 二进制数据，读写为 `Uint8Array`                                                            |
 
-字段名后加 `?` 表示可空；未显式声明默认值时默认为 `NULL`。各类型对应的物理类型见[类型映射](../databases/overview.md#类型映射)。写入值超出显式声明的位数或小数位时报 `VALIDATION`；省略 `(p, s)` 时只受数据库限制（MySQL 使用 `DECIMAL(65,30)`）。
+- 字段名后加 `?` 表示可空
+- 未显式声明默认值时默认为 `NULL`。
+- 各类型对应的物理类型见[类型映射](../databases/overview.md#类型映射)。
+- 写入值超出显式声明的位数或小数位时报 `VALIDATION`
+- 省略 `(p, s)` 时只受数据库限制（MySQL 使用 `DECIMAL(65,30)`）。
 
 ### 为什么 `string` 默认是 191
 
-MySQL 旧行格式的索引上限是 767 字节，utf8mb4 每字符最多 4 字节，取整得 191。更长可用 `string(n)`。
+- MySQL 旧行格式的索引上限是 767 字节，utf8mb4 每字符最多 4 字节，取整得 191。
+- 更长可用 `string(n)`。
 
 ## 默认值
 
@@ -65,16 +70,19 @@ MySQL 旧行格式的索引上限是 767 字节，utf8mb4 每字符最多 4 字�
 | `@id`            | 单字段主键                                                                                                     |
 | `@auto`          | 自动生成 ID，只能用于没有默认值的 `int @id` 或 `bigint @id`                                                    |
 | `@unique`        | 单字段唯一约束                                                                                                 |
+| `@unsigned`      | 非负数值列（`int`、`bigint`、`number`、`decimal`）；MySQL 追加 `UNSIGNED`，PostgreSQL 添加 `CHECK (列 >= 0)`    |
 | `@updatedAt`     | 创建和每次更新时自动设为当前时间；只能用于没有显式默认值且未标 `@id` 或 `@unique` 的 `datetime` 或 `timestamp` |
 | `@map("名称")`   | 数据库中的列名，见[名称映射](./attributes.md#名称映射)                                                         |
 | `@via(字段)`     | 声明反向关系对应的字段                                                                                         |
 | `@relation(...)` | 绑定外键字段、配置参照动作，见[参照动作](./relations/referential-actions.md)                                   |
 
-`@updatedAt` 字段在创建时可以不传。ORM 更新（包括 `updateMany`、`upsert` 和嵌套更新）写入字段时自动更新该字段，显式赋值优先；软删除和恢复不改变它。
+- `@updatedAt` 字段在创建时可以不传。
+- ORM 更新（包括 `updateMany`、`upsert` 和嵌套更新）写入字段时自动更新该字段，显式赋值优先
+- 软删除和恢复不改变它。
 
 ## 表前缀
 
-用顶层 `prefix` 给所有物理表名加统一前缀，模型名和客户端 API 不变：
+- 用顶层 `prefix` 给所有物理表名加统一前缀，模型名和客户端 API 不变：
 
 ```ts
 prefix "app_"
@@ -89,7 +97,7 @@ model User {
 
 ## 忽略表
 
-用顶层 `ignore` 声明不归本 schema 管理的表，迁移命令会完全跳过它们：
+- 用顶层 `ignore` 声明不归本 schema 管理的表，迁移命令会完全跳过它们：
 
 ```ts
 ignore ["legacy_*", "misc"]
@@ -104,7 +112,8 @@ model User {
 
 ## 保留名称
 
-模型和字段不能使用保留名称 `AND`、`OR`、`NOT`、`_count`、`constructor`、`prototype`、`__proto__`，也不能以 `$` 开头（字段还不能以 `__orm_` 开头）。校验模型文件使用 [`tsorm validate`](../reference/cli/overview.md#命令)，语法错误会带上行号和列号。
+- 模型和字段不能使用保留名称 `AND`、`OR`、`NOT`、`_count`、`constructor`、`prototype`、`__proto__`，也不能以 `$` 开头（字段还不能以 `__orm_` 开头）。
+- 校验模型文件使用 [`tsorm validate`](../reference/cli/overview.md#命令)，语法错误会带上行号和列号。
 
 ## 下一步
 

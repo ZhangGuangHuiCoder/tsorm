@@ -4,7 +4,9 @@ description: Create, configure, and close the client; read capabilities; handle 
 
 # Client Overview
 
-`createClient` is synchronous — it opens no connection, so no `await`. Each client is bound to one adapter; models are lower-cased properties (`User` → `db.user`). Examples use the [example models](../guide/examples.md) unless a page declares its own schema.
+- `createClient` is synchronous — it opens no connection, so no `await`.
+- Each client is bound to one adapter
+- Models are lower-cased properties (`User` → `db.user`).
 
 ## Creating the Client
 
@@ -12,7 +14,7 @@ description: Create, configure, and close the client; read capabilities; handle 
 import { createClient } from "./generated/client.ts";
 
 const db = createClient({
-  connection: "mysql://root:test_password@127.0.0.1:3306/app",
+  connection: "mysql://root@127.0.0.1:3306/demo",
 });
 
 try {
@@ -30,40 +32,46 @@ try {
 | `logger`      | `Logger` | None     | Event callback, see [Event Logging](./logging.md)                                                                 |
 | `maxAffected` | `number` | None     | Row limit for bulk writes, see [Write Safety](#write-safety)                                                      |
 
-The adapter connects on the first database operation, where connection errors surface; `$close()` on an unused client returns without connecting. Virtual fields and global omit are added with `$extend`, see [Extensions](./extensions.md).
+- The adapter connects on the first database operation, where connection errors surface
+- `$close()` on an unused client returns without connecting.
+- Virtual fields and global omit are added with `$extend`, see [Extensions](./extensions.md).
 
 ## Switching Databases
 
-The same models and generated client work with any adapter; switching requires no regeneration:
+- The same models and generated client work with any adapter
+- Switching requires no regeneration:
 
 ```ts
 import { createClient } from "./generated/client.ts";
 
-const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" });
-// const db = createClient({ connection: "mysql://app:password@localhost:3306/app" });
-// const db = createClient({ connection: "postgresql://app:password@localhost:5432/app" });
+const db = createClient({ connection: "mysql://root@127.0.0.1:3306/demo" });
+// const db = createClient({ connection: "mariadb://root@127.0.0.1:3306/demo" });
+// const db = createClient({ connection: "postgresql://postgres@127.0.0.1:5432/demo" });
 ```
 
-Swapping the adapter does not migrate tables or data.
+- Swapping the adapter does not migrate tables or data.
 
 ## Closing the Client
 
-`$close()` waits for started operations to finish, then releases connections. Calls after closing raise `CLIENT_CLOSED`; inside a transaction it raises `TRANSACTION_SCOPE`. Clients from `$extend` share shutdown state.
+- `$close()` waits for started operations to finish, then releases connections.
+- Calls after closing raise `CLIENT_CLOSED`
+- Inside a transaction it raises `TRANSACTION_SCOPE`.
+- Clients from `$extend` share shutdown state.
 
 ## Reading Database Capabilities
 
-`$capabilities` describes the current adapter and is readable right after `createClient`:
+- `$capabilities` describes the current adapter and is readable right after `createClient`:
 
 ```ts
 console.log(db.$capabilities);
 // { returning, isolationLevels }
 ```
 
-Per-database values are listed in the [capability matrix](../databases/overview.md#client-capabilities).
+- Per-database values are listed in the [capability matrix](../databases/overview.md#client-capabilities).
 
 ## Error Handling
 
-Client validation and mapped database errors use `OrmError`, identified by `code`:
+- Client validation and mapped database errors use `OrmError`, identified by `code`:
 
 ```ts
 import { OrmError } from "@ofis/tsorm";
@@ -79,15 +87,22 @@ try {
 }
 ```
 
-The full list is in [Error Codes](../reference/errors.md).
+- The full list is in [Error Codes](../reference/errors.md).
 
-::: warning Sensitive data
-Error messages never contain SQL parameters, but `cause` keeps the original driver error, which may contain input values. Filter them before writing to application logs.
-:::
+- **Warning: Sensitive data**
+
+- Error messages never contain SQL parameters, but `cause` keeps the original driver error, which may contain input values.
+- Filter them before writing to application logs.
 
 ## Write Safety
 
-Top-level bulk update, delete, and restore methods require a non-empty `where`; empty conditions raise `VALIDATION`. Nested writes are scoped by the parent relation, see [Relation Writes](./relation-writes.md). Use [`$clear`](./delete.md#clear-a-table) to empty a table explicitly. `maxAffected` (positive safe integer, unset by default) caps rows for those bulk operations; exceeding it raises `MASS_WRITE_BLOCKED` before the write — the count and write are separate statements, so it guards against a wrong filter, not concurrent writers. `$clear` is exempt, because the call itself is the confirmation.
+- Top-level bulk update, delete, and restore methods require a non-empty `where`
+- Empty conditions raise `VALIDATION`.
+- Nested writes are scoped by the parent relation, see [Relation Writes](./relation-writes.md).
+- Use [`$clear`](./delete.md#clear-a-table) to empty a table explicitly.
+- `maxAffected` (positive safe integer, unset by default) caps rows for those bulk operations
+- Exceeding it raises `MASS_WRITE_BLOCKED` before the write — the count and write are separate statements, so it guards against a wrong filter, not concurrent writers.
+- `$clear` is exempt, because the call itself is the confirmation.
 
 ## Execution Model
 

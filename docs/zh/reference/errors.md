@@ -4,7 +4,8 @@ description: OrmError、MigrationError 和 SchemaError 的错误码及含义。
 
 # 错误码
 
-ORM 定义三种错误类型，前两种通过错误码区分原因；应用回调错误及部分底层异常可能原样透传。
+- ORM 定义三种错误类型，前两种通过错误码区分原因
+- 应用回调错误及部分底层异常可能原样透传。
 
 | 错误类型         | 来源           | 判断方式                     |
 | ---------------- | -------------- | ---------------------------- |
@@ -12,7 +13,7 @@ ORM 定义三种错误类型，前两种通过错误码区分原因；应用回�
 | `MigrationError` | 迁移工具       | `error.code`                 |
 | `SchemaError`    | 模型解析       | `error.line`、`error.column` |
 
-数据库错误的 `cause` 中保留了原始驱动错误，可能包含敏感的输入值。
+- 数据库错误的 `cause` 中保留了原始驱动错误，可能包含敏感的输入值。
 
 ## 客户端错误
 
@@ -78,11 +79,14 @@ ORM 定义三种错误类型，前两种通过错误码区分原因；应用回�
 | `SCHEMA_NOT_FOUND`   | PostgreSQL 的目标 schema 不存在 |
 | `DATABASE_ERROR`     | 其他未归类的数据库错误          |
 
-由首次数据库操作抛出，连接也在此时建立；`createClient` 本身不连接。表中的 `DATABASE_NOT_EMPTY` 实际由迁移命令以 `MigrationError` 抛出（见[执行](#执行)），而非客户端查询——此处保留是因为迁移命令常在客户端启动时调用。
+- 由首次数据库操作抛出，连接也在此时建立
+- `createClient` 本身不连接。
+- 表中的 `DATABASE_NOT_EMPTY` 实际由迁移命令以 `MigrationError` 抛出（见[执行](#执行)），而非客户端查询——此处保留是因为迁移命令常在客户端启动时调用。
 
 ## 迁移错误
 
-迁移命令抛出 `MigrationError`；CLI 输出 `Error: <错误码>` 后附说明，退出码为 1。
+- 迁移命令抛出 `MigrationError`
+- CLI 输出 `Error: <错误码>` 后附说明，退出码为 1。
 
 ### 连接
 

@@ -4,7 +4,7 @@ description: 使用 aggregate 和 groupBy 计算统计值。
 
 # 聚合与分组
 
-`aggregate` 对一组记录计算统计值，`groupBy` 按字段分组后分别计算。
+- `aggregate` 对一组记录计算统计值，`groupBy` 按字段分组后分别计算。
 
 ## aggregate
 
@@ -25,7 +25,8 @@ const totals = await db.post.aggregate({
 | `_sum`、`_avg` | 数值字段                                           | `null`       |
 | `_min`、`_max` | 除 JSON 外的字段；`boolean` 按 `false < true` 比较 | `null`       |
 
-`orderBy`、`skip` 和 `take` 先作用于输入记录，再计算聚合。至少需要选择一个聚合。
+- `orderBy`、`skip` 和 `take` 先作用于输入记录，再计算聚合。
+- 至少需要选择一个聚合。
 
 ## 数值结果类型
 
@@ -35,7 +36,8 @@ const totals = await db.post.aggregate({
 | `bigint`        | `string \| null` | `string \| null` |
 | `decimal`       | `string \| null` | `string \| null` |
 
-字符串结果避免将 bigint 和 decimal 聚合值转换为 JavaScript number。`having` 的 decimal 阈值接受字符串或有限 number，不受源字段 precision/scale 限制。
+- 字符串结果避免将 bigint 和 decimal 聚合值转换为 JavaScript number。
+- `having` 的 decimal 阈值接受字符串或有限 number，不受源字段 precision/scale 限制。
 
 ## groupBy
 

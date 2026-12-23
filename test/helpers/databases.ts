@@ -51,12 +51,16 @@ export function initialized(adapter: Adapter, schema: Schema = fixtureSchema()):
   };
 }
 
-const pgConfig = (database = env.PGDATABASE ?? "test_database"): pg.PoolConfig => {
+const auth = (user: string, password?: unknown): string => {
+  return `${encodeURIComponent(user)}${password ? `:${encodeURIComponent(String(password))}` : ""}@`;
+};
+
+const pgConfig = (database = env.PGDATABASE ?? "demo"): pg.PoolConfig => {
   return {
     host: env.PGHOST ?? "127.0.0.1",
     port: Number(env.PGPORT ?? 5433),
     user: env.PGUSER ?? "postgres",
-    password: env.PGPASSWORD ?? "test_password",
+    password: env.PGPASSWORD || undefined,
     database,
     connectionTimeoutMillis: 2000,
     max: 5,
@@ -68,7 +72,7 @@ const mysqlConfig = (target: "mysql" | "mariadb", database?: string): MariaPoolC
     host: env.MYSQL_HOST ?? "127.0.0.1",
     port: Number(target === "mysql" ? (env.MYSQL_PORT ?? 3307) : (env.MARIADB_PORT ?? 3308)),
     user: env.MYSQL_USER ?? "root",
-    password: env.MYSQL_PASSWORD ?? "test_password",
+    password: env.MYSQL_PASSWORD || undefined,
     database,
     allowPublicKeyRetrieval: true,
     connectTimeout: 2000,
@@ -163,10 +167,10 @@ export async function sandbox(target: Target): Promise<Sandbox> {
     return {
       target,
       adapter: (initialize: boolean | Schema = true) => {
-        const adapter = postgres(`postgresql://${encodeURIComponent(String(c.user))}:${encodeURIComponent(String(c.password))}@${c.host}:${c.port}/${c.database}?schema=${name}`);
+        const adapter = postgres(`postgresql://${auth(String(c.user), c.password)}${c.host}:${c.port}/${c.database}?schema=${name}`);
         return initialize === false ? adapter : initialized(adapter, initialize === true ? undefined : initialize);
       },
-      url: `postgresql://${c.user}:${c.password}@${c.host}:${c.port}/${c.database}?schema=${name}`,
+      url: `postgresql://${auth(String(c.user), c.password)}${c.host}:${c.port}/${c.database}?schema=${name}`,
       dispose: async () => {
         const client = new pg.Client(pgConfig());
         await client.connect();
@@ -182,10 +186,10 @@ export async function sandbox(target: Target): Promise<Sandbox> {
   return {
     target,
     adapter: (initialize: boolean | Schema = true) => {
-      const adapter = mysql(`mysql://${encodeURIComponent(String(c.user))}:${encodeURIComponent(String(c.password))}@${c.host}:${c.port}/${name}?allowPublicKeyRetrieval=true`);
+      const adapter = mysql(`mysql://${auth(String(c.user), c.password)}${c.host}:${c.port}/${name}?allowPublicKeyRetrieval=true`);
       return initialize === false ? adapter : initialized(adapter, initialize === true ? undefined : initialize);
     },
-    url: `mysql://${c.user}:${c.password}@${c.host}:${c.port}/${name}?allowPublicKeyRetrieval=true`,
+    url: `mysql://${auth(String(c.user), c.password)}${c.host}:${c.port}/${name}?allowPublicKeyRetrieval=true`,
     dispose: async () => {
       const conn = await mariadb.createConnection(mysqlConfig(target));
       await conn.query(`DROP DATABASE IF EXISTS \`${name}\``);

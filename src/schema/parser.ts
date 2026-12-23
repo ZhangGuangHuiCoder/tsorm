@@ -41,6 +41,9 @@ function invalidDefault(col: Column, d: any): boolean {
   if (["int", "bigint"].includes(col.type) && !Number.isSafeInteger(d)) {
     return true;
   }
+  if (col.unsigned && (typeof d === "number" ? d < 0 : /^-/.test(d) && /[1-9]/.test(d))) {
+    return true;
+  }
   return Boolean(col.enum && !col.enum.includes(d as string));
 }
 type Token = {
@@ -722,12 +725,12 @@ function parse(input: string, recover: boolean, errors: SchemaError[]): Schema {
       }
       seen.add(f.name);
       for (const a of f.attrs) {
-        if (!["id", "auto", "unique", "via", "relation", "updatedAt", "map"].includes(a.name)) {
+        if (!["id", "auto", "unique", "via", "relation", "updatedAt", "map", "unsigned"].includes(a.name)) {
           error(`Unsupported @${a.name}`, f.token);
         }
       }
       for (const a of f.attrs.filter((a) => {
-        return ["id", "auto", "unique", "updatedAt"].includes(a.name);
+        return ["id", "auto", "unique", "updatedAt", "unsigned"].includes(a.name);
       })) {
         if (a.args.length || Object.keys(a.options).length) {
           error(`@${a.name} takes no arguments`, f.token);
@@ -735,6 +738,9 @@ function parse(input: string, recover: boolean, errors: SchemaError[]): Schema {
       }
       if (!scalar.has(f.type)) {
         continue;
+      }
+      if (get(f, "unsigned") && !["int", "bigint", "number", "decimal"].includes(f.type)) {
+        error("@unsigned requires int, bigint, number or decimal", f.token);
       }
       if (f.many || get(f, "via") || get(f, "relation")) {
         error("Scalar fields cannot be relations or arrays", f.token);
@@ -750,6 +756,7 @@ function parse(input: string, recover: boolean, errors: SchemaError[]): Schema {
         ...(f.dateStorage ? { dateStorage: f.dateStorage } : {}),
         maxLength: f.maxLength,
         ...(f.precision !== undefined ? { precision: f.precision, scale: f.scale } : {}),
+        ...(get(f, "unsigned") ? { unsigned: true } : {}),
         ...(get(f, "updatedAt") ? { updatedAt: true } : {}),
         ...(get(f, "map") ? { map: mapName(get(f, "map"), f.token) } : {}),
         ...(f.comment ? { comment: f.comment } : {}),
@@ -893,7 +900,7 @@ function parse(input: string, recover: boolean, errors: SchemaError[]): Schema {
       if (!get(f, "via") && (target.primaryKey || (f.many && t.primaryKey))) {
         error("Relations cannot reference a model with a composite @@id", f.token);
       }
-      if (f.default !== undefined || get(f, "auto") || get(f, "id") || get(f, "map") || get(f, "updatedAt")) {
+      if (f.default !== undefined || get(f, "auto") || get(f, "id") || get(f, "map") || get(f, "updatedAt") || get(f, "unsigned")) {
         error("Invalid relation attribute/default", f.token);
       }
       if (get(f, "via")) {
@@ -958,6 +965,7 @@ function parse(input: string, recover: boolean, errors: SchemaError[]): Schema {
           col.maxLength !== targetCol.maxLength ||
           col.precision !== targetCol.precision ||
           col.scale !== targetCol.scale ||
+          !!col.unsigned !== !!targetCol.unsigned ||
           (col.dateStorage ?? "string") !== (targetCol.dateStorage ?? "string") ||
           col.nullable !== f.nullable ||
           col.primary ||
@@ -984,6 +992,7 @@ function parse(input: string, recover: boolean, errors: SchemaError[]): Schema {
           maxLength: targetCol.maxLength,
           ...(targetCol.dateStorage ? { dateStorage: targetCol.dateStorage } : {}),
           ...(targetCol.precision !== undefined ? { precision: targetCol.precision, scale: targetCol.scale } : {}),
+          ...(targetCol.unsigned ? { unsigned: true } : {}),
           nullable: f.nullable,
           primary: false,
           auto: false,
@@ -1108,6 +1117,7 @@ function parse(input: string, recover: boolean, errors: SchemaError[]): Schema {
         maxLength: column.maxLength,
         precision: column.precision,
         scale: column.scale,
+        unsigned: column.unsigned,
         dateStorage: column.type === "datetime" ? (column.dateStorage ?? "string") : undefined,
       });
     };
@@ -1144,11 +1154,12 @@ function parse(input: string, recover: boolean, errors: SchemaError[]): Schema {
       }
       checkName(discriminatorName);
       checkName(morph.relation.source);
-      const { type, maxLength, precision, scale, dateStorage } = JSON.parse(shape) as {
+      const { type, maxLength, precision, scale, unsigned, dateStorage } = JSON.parse(shape) as {
         type: Scalar;
         maxLength?: number;
         precision?: number;
         scale?: number;
+        unsigned?: boolean;
         dateStorage?: Column["dateStorage"];
       };
       morph.table.columns[discriminatorName] = {
@@ -1165,6 +1176,7 @@ function parse(input: string, recover: boolean, errors: SchemaError[]): Schema {
         type,
         ...(maxLength ? { maxLength } : {}),
         ...(precision !== undefined ? { precision, scale } : {}),
+        ...(unsigned ? { unsigned: true } : {}),
         ...(dateStorage ? { dateStorage } : {}),
         nullable: false,
         primary: false,

@@ -48,14 +48,14 @@ function sandboxUrl(target: Target): string {
   const host = "127.0.0.1";
   const name = "tsorm_readme_" + randomUUID().replaceAll("-", "");
   if (target === "postgres") {
-    const database = process.env.PGDATABASE ?? "test_database";
+    const database = process.env.PGDATABASE ?? "demo";
     const user = process.env.PGUSER ?? "postgres";
-    const password = encodeURIComponent(process.env.PGPASSWORD ?? "test_password");
-    return `postgresql://${user}:${password}@${host}:${Number(process.env.PGPORT ?? 5433)}/${database}?schema=${name}`;
+    const password = process.env.PGPASSWORD ? `:${encodeURIComponent(process.env.PGPASSWORD)}` : "";
+    return `postgresql://${user}${password}@${host}:${Number(process.env.PGPORT ?? 5433)}/${database}?schema=${name}`;
   }
   const user = encodeURIComponent(process.env.MYSQL_USER ?? "root");
-  const password = encodeURIComponent(process.env.MYSQL_PASSWORD ?? "test_password");
-  return `mysql://${user}:${password}@${host}:${Number(process.env.MYSQL_PORT ?? 3307)}/${name}?allowPublicKeyRetrieval=true`;
+  const password = process.env.MYSQL_PASSWORD ? `:${encodeURIComponent(process.env.MYSQL_PASSWORD)}` : "";
+  return `mysql://${user}${password}@${host}:${Number(process.env.MYSQL_PORT ?? 3307)}/${name}?allowPublicKeyRetrieval=true`;
 }
 
 beforeAll(() => {
@@ -136,6 +136,20 @@ describe("cli", () => {
     const result = run(["diff", "--from", "empty"], { DATABASE_URL: "postgresql://u:p@localhost/app" });
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('CREATE TABLE "Note"');
+  });
+
+  // When process.env.DATABASE_URL is absent, the CLI falls back to DATABASE_URL in the working directory's .env
+  test("falls back to DATABASE_URL from .env when the environment variable is absent", () => {
+    const d = workdir();
+    // Quoted value with an inline comment exercises .env parsing.
+    writeFileSync(join(d, ".env"), 'export DATABASE_URL="postgresql://u:p@localhost/app" # local database\n');
+    const result = run(["diff", "--from", "empty"], {}, d);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('CREATE TABLE "Note"');
+    // A real process environment variable still takes precedence over .env.
+    const preferred = run(["diff", "--from", "empty"], { DATABASE_URL: "mysql://u:p@localhost/app" }, d);
+    expect(preferred.code).toBe(0);
+    expect(preferred.stdout).toContain("CREATE TABLE `Note`");
   });
 
   // Unknown commands and unknown options are rejected

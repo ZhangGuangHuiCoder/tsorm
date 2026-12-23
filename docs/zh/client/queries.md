@@ -27,7 +27,7 @@ const user = await db.user.findUnique({ where: { email: "alice@example.com" } })
 const total = await db.post.count({ where: { published: true } });
 ```
 
-`findUnique` 的 `where` 必须是完整唯一键：完整主键（含 `@@id` 的全部字段）、`@unique` 字段，或 `@@unique` 的全部字段。
+- `findUnique` 的 `where` 必须是完整唯一键：完整主键（含 `@@id` 的全部字段）、`@unique` 字段，或 `@@unique` 的全部字段。
 
 ## 过滤条件
 
@@ -50,7 +50,7 @@ await db.post.findMany({
 | `gt`、`gte`、`lt`、`lte`             | `string`、`text`、字符串枚举、数值、`datetime`、`timestamp` | 大小比较             |
 | `contains`、`startsWith`、`endsWith` | `string`、`text`、字符串枚举                                | 字符串匹配           |
 
-条件之间可以用 `AND`、`OR`、`NOT` 组合，嵌套深度最多 12 层。
+- 条件之间可以用 `AND`、`OR`、`NOT` 组合，嵌套深度最多 12 层。
 
 ### 空值与空集合
 
@@ -64,11 +64,14 @@ await db.post.findMany({
 | `AND: []`       | 恒为真                             |
 | `OR: []`        | 恒为假                             |
 
-`contains`、`startsWith` 和 `endsWith` 通过 `LIKE` 实现并自动转义字面量；大小写是否敏感取决于数据库和排序规则，详见[仍然存在的差异](../databases/overview.md#仍然存在的差异)。字符串条件加 `mode: 'insensitive'` 后不区分大小写；模式匹配在 PostgreSQL 上用 `ILIKE`，MySQL / MariaDB 用 `LOWER()`。
+- `contains`、`startsWith` 和 `endsWith` 通过 `LIKE` 实现并自动转义字面量
+- 大小写是否敏感取决于数据库和排序规则，详见[仍然存在的差异](../databases/overview.md#仍然存在的差异)。
+- 字符串条件加 `mode: 'insensitive'` 后不区分大小写
+- 模式匹配在 PostgreSQL 上用 `ILIKE`，MySQL / MariaDB 用 `LOWER()`。
 
 ### JSON 字段
 
-JSON 字段按路径过滤，路径由对象键和数组下标组成：
+- JSON 字段按路径过滤，路径由对象键和数组下标组成：
 
 ```ts
 await db.account.findMany({
@@ -85,7 +88,7 @@ await db.account.findMany({
 | `gt`、`gte`、`lt`、`lte`                                    | 数字比较，非数字值不匹配                                         |
 | `string_contains`、`string_starts_with`、`string_ends_with` | 字符串匹配，非字符串值不匹配                                     |
 
-排序、去重和分组使用普通标量字段。
+- 排序、去重和分组使用普通标量字段。
 
 ## 关系过滤
 
@@ -108,7 +111,8 @@ await db.user.findMany({
 
 ## 投影
 
-`select` 指定返回字段，`include` 附加关系，`omit` 排除字段；返回类型随之推导。
+- `select` 指定返回字段，`include` 附加关系，`omit` 排除字段
+- 返回类型随之推导。
 
 ```ts
 const users = await db.user.findMany({
@@ -129,7 +133,7 @@ const posts = await db.post.findMany({
 
 ## 关系加载
 
-多条关系可以设置 `where`、`orderBy`、`skip` 和 `take`，分页按每个父记录独立计算：
+- 多条关系可以设置 `where`、`orderBy`、`skip` 和 `take`，分页按每个父记录独立计算：
 
 ```ts
 await db.user.findMany({
@@ -139,11 +143,11 @@ await db.user.findMany({
 });
 ```
 
-单条关系只能设置 `select`、`include`、`omit` 和 `deleted`。
+- 单条关系只能设置 `select`、`include`、`omit` 和 `deleted`。
 
 ## 关系计数
 
-在 `select` 或 `include` 中使用 `_count`，不加载子记录，没有匹配时为 `0`。
+- 在 `select` 或 `include` 中使用 `_count`，不加载子记录，没有匹配时为 `0`。
 
 ```ts
 const users = await db.user.findMany({
@@ -154,7 +158,7 @@ const users = await db.user.findMany({
 });
 ```
 
-`_count: true` 统计该模型的全部多条关系。
+- `_count: true` 统计该模型的全部多条关系。
 
 ## 排序
 
@@ -171,24 +175,26 @@ await db.post.findMany({
 await db.user.findMany({ orderBy: { name: { sort: "desc", nulls: "last" } } });
 ```
 
-按关系排序时，单条关系写目标模型的字段，多条关系按数量排序：
+- 按关系排序时，单条关系写目标模型的字段，多条关系按数量排序：
 
 ```ts
 await db.post.findMany({ orderBy: { author: { email: "asc" } } });
 await db.user.findMany({ orderBy: { posts: { _count: "desc" } } });
 ```
 
-关系排序通过关联子查询实现，已软删除的目标不参与，且不能与 `cursor` 组合使用。
+- 关系排序通过关联子查询实现，已软删除的目标不参与，且不能与 `cursor` 组合使用。
 
 ## 分页
 
-`skip` 必须是非负整数。顶层查询的 `take` 可以为负数：按 `orderBy` 取最后若干条，结果仍按 `orderBy` 排列：
+- `skip` 必须是非负整数。
+- 顶层查询的 `take` 可以为负数：按 `orderBy` 取最后若干条，结果仍按 `orderBy` 排列：
 
 ```ts
 await db.post.findMany({ orderBy: { id: "asc" }, take: -10 });
 ```
 
-关系查询中的 `take` 必须是非负整数。使用 `distinct` 时，`take` 不能取负数。
+- 关系查询中的 `take` 必须是非负整数。
+- 使用 `distinct` 时，`take` 不能取负数。
 
 ### 游标分页
 
@@ -201,7 +207,9 @@ await db.post.findMany({
 });
 ```
 
-结果包含游标记录本身（用 `skip: 1` 跳过；游标不存在时返回空数组）。负数 `take` 从游标向前翻页，适合“上一页”：
+- 结果包含游标记录本身（用 `skip: 1` 跳过
+- 游标不存在时返回空数组）。
+- 负数 `take` 从游标向前翻页，适合“上一页”：
 
 ```ts
 await db.post.findMany({
@@ -214,7 +222,7 @@ await db.post.findMany({
 
 ## 去重
 
-`distinct` 按 `orderBy`（通过窗口函数）取每组第一条记录，再分页：
+- `distinct` 按 `orderBy`（通过窗口函数）取每组第一条记录，再分页：
 
 ```ts
 await db.post.findMany({
@@ -235,7 +243,10 @@ const { data, total } = await db.account.findManyAndCount({
 });
 ```
 
-`total` 应用相同的 `where`、软删除可见性和 `distinct`；`cursor`、`skip`、`take` 和投影不影响它。单独调用时开启 `repeatable read` 只读快照事务，在已有事务中则复用，但隔离级别为 `read committed` 时会报 `TRANSACTION_ISOLATION`，因为无法保证两次读取一致。详见[事务](./transactions.md#隔离级别)。
+- `total` 应用相同的 `where`、软删除可见性和 `distinct`
+- `cursor`、`skip`、`take` 和投影不影响它。
+- 单独调用时开启 `repeatable read` 只读快照事务，在已有事务中则复用，但隔离级别为 `read committed` 时会报 `TRANSACTION_ISOLATION`，因为无法保证两次读取一致。
+- 详见[事务](./transactions.md#隔离级别)。
 
 ## 下一步
 

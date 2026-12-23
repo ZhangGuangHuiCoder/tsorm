@@ -4,7 +4,8 @@ description: Receive SQL, transaction, and client lifecycle events through the l
 
 # Event Logging
 
-With a `logger` callback configured, the ORM emits structured events; printing, storage, filtering, and log levels are the caller's job.
+- With a `logger` callback configured, the ORM emits structured events
+- Printing, storage, filtering, and log levels are the caller's job.
 
 ## Configuration
 
@@ -18,12 +19,13 @@ const logger: Logger = (event) => {
   }
 };
 
-const db = createClient({ connection: "file::memory:", logger });
+const db = createClient({ connection: "postgresql://postgres@127.0.0.1:5432/demo", logger });
 ```
 
 ## Event Types
 
-Every event includes `database`, `timestamp`, and `durationMs`, plus `type` and `status` (`success` or `error`). On failure, `error` is the ORM-mapped error.
+- Every event includes `database`, `timestamp`, and `durationMs`, plus `type` and `status` (`success` or `error`).
+- On failure, `error` is the ORM-mapped error.
 
 | `type`        | When fired                            | Other fields                            |
 | ------------- | ------------------------------------- | --------------------------------------- |
@@ -31,7 +33,9 @@ Every event includes `database`, `timestamp`, and `durationMs`, plus `type` and 
 | `transaction` | A transaction operation finished      | `action`: `begin`, `commit`, `rollback` |
 | `client`      | A client lifecycle operation finished | `action`: `connect`, `close`            |
 
-`connect` fires when the first operation opens the connection, not when `createClient` returns; an unused, closed client emits nothing. `query` events include in-transaction relation loading and nested writes, but not adapter-internal setup, version checks, or table creation — those are counted in `connect`.
+- `connect` fires when the first operation opens the connection, not when `createClient` returns
+- An unused, closed client emits nothing.
+- `query` events include in-transaction relation loading and nested writes, but not adapter-internal setup, version checks, or table creation — those are counted in `connect`.
 
 ## Behavior Contract
 
@@ -40,9 +44,10 @@ Every event includes `database`, `timestamp`, and `durationMs`, plus `type` and 
 - A `logger` that throws or returns a rejected Promise never interrupts the database operation; without a `logger`, statements and transaction operations are not wrapped for event reporting.
 - Manage the logger queue in application code and flush it before shutdown for reliable persistence.
 
-::: warning Sensitive data
-`parameters` may contain business data; mask them in the `logger` before recording.
-:::
+- **Warning: Sensitive data**
+
+- `parameters` may contain business data
+- Mask them in the `logger` before recording.
 
 ## Next Steps
 

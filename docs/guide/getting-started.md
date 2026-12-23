@@ -4,18 +4,29 @@ description: Install TSORM, start a PostgreSQL database, define your first model
 
 # Getting Started
 
-This tutorial uses PostgreSQL and ends with a client that writes and queries data. MySQL / MariaDB works the same way — swap the connection URL.
+- This tutorial uses PostgreSQL and ends with a client that writes and queries data.
+- MySQL / MariaDB works the same way — swap the connection URL.
 
 ## Prerequisites
 
-- Node.js 20.0 or later
-- A PostgreSQL 14+ server; the quickest way is Docker:
+- Node.js 22 or later
+- PostgreSQL 14+, MySQL 8.0.16+ or MariaDB 10.6+; the quickest way is Docker:
 
-```bash
-docker run --name tsorm-postgres -e POSTGRES_PASSWORD=test_password -e POSTGRES_DB=app -p 127.0.0.1:5432:5432 -d postgres:14
+::: code-group
+
+```bash [PostgreSQL]
+docker run -d -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=demo -p 5432:5432 postgres:14
 ```
 
-MySQL 8.0.16+ and MariaDB 10.6+ are equally supported.
+```bash [MySQL]
+docker run -d -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -e MYSQL_DATABASE=demo -p 3306:3306 mysql:8.0
+```
+
+```bash [MariaDB]
+docker run -d -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=yes -e MARIADB_DATABASE=demo -p 3306:3306 mariadb:10.6
+```
+
+:::
 
 ## Install
 
@@ -39,7 +50,8 @@ bun add @ofis/tsorm
 
 :::
 
-The `mariadb` and `pg` clients ship with the package. Installing also provides the `tsorm` command — see [CLI](../reference/cli/overview.md).
+- The `mariadb` and `pg` clients ship with the package.
+- Installing also provides the `tsorm` command — see [CLI](../reference/cli/overview.md).
 
 ## Define Models
 
@@ -60,7 +72,8 @@ model Post {
 }
 ```
 
-`Post.author` auto-generates the foreign key `authorId`; `User.posts` points back via `@via(author)`, so the foreign key is not declared twice.
+- `Post.author` auto-generates the foreign key `authorId`
+- `User.posts` points back via `@via(author)`, so the foreign key is not declared twice.
 
 ## Generate the Client
 
@@ -71,10 +84,11 @@ tsorm generate --schema schema.orm --out generated/client.ts
 ## Create the Tables
 
 ```bash
-DATABASE_URL=postgresql://postgres:test_password@127.0.0.1:5432/app tsorm push
+DATABASE_URL=postgresql://postgres@127.0.0.1:5432/demo tsorm push
 ```
 
-`push` is for prototyping; real projects manage schema changes with [versioned migrations](../databases/migrations.md).
+- `push` is for prototyping
+- Real projects manage schema changes with [versioned migrations](../databases/migrations.md).
 
 ## Write and Query
 
@@ -82,7 +96,7 @@ DATABASE_URL=postgresql://postgres:test_password@127.0.0.1:5432/app tsorm push
 import { createClient } from "./generated/client.ts";
 
 const db = createClient({
-  connection: "postgresql://postgres:test_password@127.0.0.1:5432/app",
+  connection: "postgresql://postgres@127.0.0.1:5432/demo",
 });
 
 try {
@@ -110,4 +124,3 @@ node main.ts
 ## Next Steps
 
 - [Schema](../schema/overview.md): field types, relations, and constraints; core operations in [Queries](../client/queries.md), [Create](../client/create.md), [Update](../client/update.md), [Delete](../client/delete.md)
-- [Full example](./examples.md): run the example project covering all supported databases

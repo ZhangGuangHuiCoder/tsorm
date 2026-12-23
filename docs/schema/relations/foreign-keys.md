@@ -4,7 +4,8 @@ description: "Bind an explicit foreign key field to a relation with @relation(fi
 
 # Foreign Key Fields
 
-By default the generator names and types the foreign key column for you. When you need a different column name, or the table already carries that column, declare the field yourself and bind it with `@relation(field: ...)`.
+- By default the generator names and types the foreign key column for you.
+- When you need a different column name, or the table already carries that column, declare the field yourself and bind it with `@relation(field: ...)`.
 
 ## Definition
 
@@ -22,7 +23,8 @@ model Post {
 
 ## Example
 
-For one-to-one, make the bound column unique with `@unique` on the scalar or relation field; using both is also valid:
+- For one-to-one, make the bound column unique with `@unique` on the scalar or relation field
+- Using both is also valid:
 
 ```ts
 model Profile {

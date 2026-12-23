@@ -24,6 +24,7 @@ import {
   referentialActions,
   MigrationError,
   columnChanges,
+  balanced,
   structuralIndexKey,
   type Connection,
   type Datasource,
@@ -153,6 +154,21 @@ const backtickList = (text: string) => {
 /** Comment text in SHOW CREATE TABLE output, with single quotes escaped by doubling. */
 const commentIn = (text: string, separator = " ") => {
   return new RegExp(`\\bCOMMENT${separator}'((?:[^']|'')*)'`).exec(text)?.[1].replaceAll("''", "'");
+};
+/** 列定义的数据类型前缀，包含 UNSIGNED / ZEROFILL 修饰符；括号内引号文本（如 enum 标签）不参与截断。 */
+const columnType = (definition: string) => {
+  const base = /^\w+/.exec(definition)?.[0];
+  if (!base) {
+    return definition.split(/\s/)[0];
+  }
+  let end = base.length;
+  if (definition[end] === "(") {
+    end += balanced(definition, end).length;
+  }
+  for (let modifier = /^\s+(?:unsigned|zerofill)\b/i.exec(definition.slice(end)); modifier; modifier = /^\s+(?:unsigned|zerofill)\b/i.exec(definition.slice(end))) {
+    end += modifier[0].length;
+  }
+  return definition.slice(0, end);
 };
 
 /** Identifier quoting: backtick style, escaping embedded backticks. */
@@ -410,7 +426,7 @@ class MysqlDialect extends BaseDialect {
           const definition = item.slice(id.length).trim();
           table.columns.push({
             name: unquote(id),
-            type: definition.split(/\s/)[0],
+            type: columnType(definition),
             nullable: !/\bNOT NULL\b/.test(definition),
             default: /\bDEFAULT (.+?)(?: (?:ON UPDATE|COMMENT|CHECK|COLLATE)\b|$)/.exec(definition)?.[1] ?? null,
             auto: /\bAUTO_INCREMENT\b/.test(definition),
@@ -478,7 +494,7 @@ class MysqlDialect extends BaseDialect {
 
   /** Column type text; was the module-level `sqlType`. */
   private sqlType = (c: Column): string => {
-    return {
+    const base = {
       int: "BIGINT",
       bigint: "BIGINT",
       number: "DOUBLE",
@@ -490,6 +506,7 @@ class MysqlDialect extends BaseDialect {
       datetime: c.dateStorage === "timestamp" ? "BIGINT" : "DATETIME(3)",
       bytes: "LONGBLOB",
     }[c.type];
+    return c.unsigned && ["int", "bigint", "number", "decimal"].includes(c.type) ? base + " UNSIGNED" : base;
   };
 
   /** DDL generation: verbatim table + foreign-key + junction SQL. */

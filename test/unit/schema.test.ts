@@ -393,6 +393,75 @@ describe("schema DDL", () => {
   });
 });
 
+describe("unsigned numeric fields", () => {
+  const schema = parseSchema(`
+model Item {
+  id: int @id @auto @unsigned
+  total: bigint @unsigned
+  score: number @unsigned
+  amount: decimal(10, 2) @unsigned
+}`);
+  const items = schema.tables.Item.columns;
+
+  test("parses @unsigned on numeric fields and inherits it on foreign keys", () => {
+    for (const name of ["id", "total", "score", "amount"] as const) {
+      expect(items[name].unsigned).toBe(true);
+    }
+    const models = parseSchema("model A {\n  id: bigint @id @unsigned\n  bs: B[]\n}\nmodel B {\n  id: int @id\n  a: A\n}");
+    expect(models.tables.B.columns.aId).toMatchObject({ type: "bigint", unsigned: true });
+  });
+
+  test("rejects @unsigned on non-numeric fields, arguments and negative defaults", () => {
+    expect(parseError("model A {\n  id: int @id\n  name: string @unsigned\n}").message).toContain("@unsigned requires int, bigint, number or decimal");
+    expect(parseError("model A {\n  id: int @id\n  enabled: boolean @unsigned\n}").message).toContain("@unsigned requires int, bigint, number or decimal");
+    expect(parseError("model A {\n  id: int @id\n  at: timestamp @unsigned\n}").message).toContain("@unsigned requires int, bigint, number or decimal");
+    expect(parseError("model A {\n  id: int @id\n  count: int @unsigned(1)\n}").message).toContain("@unsigned takes no arguments");
+    expect(parseError("model A {\n  id: int @id\n  count: int = -1 @unsigned\n}").message).toContain("Invalid default value");
+    expect(parseError("model A {\n  id: int @id\n  price: decimal(10, 2) = -1.5 @unsigned\n}").message).toContain("Invalid default value");
+    expect(parseError("model A {\n  id: int @id\n  score: number = -0.5 @unsigned\n}").message).toContain("Invalid default value");
+  });
+
+  test("rejects explicit foreign keys whose unsigned flag differs from the target", () => {
+    expect(parseError("model A {\n  id: int @id @unsigned\n  bs: B[]\n}\nmodel B {\n  id: int @id\n  aId: int\n  a: A @relation(field: aId)\n}").message).toContain("Foreign key column type/nullability mismatch");
+    expect(parseError("model A {\n  id: int @id\n  bs: B[]\n}\nmodel B {\n  id: int @id\n  a: A @unsigned\n}").message).toContain("Invalid relation attribute/default");
+  });
+
+  test("emits UNSIGNED on MySQL and CHECK constraints on PostgreSQL", () => {
+    const mysql = ddl(schema, "mysql");
+    expect(mysql).toMatch(/`id` BIGINT UNSIGNED/);
+    expect(mysql).toMatch(/`total` BIGINT UNSIGNED/);
+    expect(mysql).toMatch(/`score` DOUBLE UNSIGNED/);
+    expect(mysql).toMatch(/`amount` DECIMAL\(10,\s*2\) UNSIGNED/);
+    const postgres = ddl(schema, "postgres");
+    for (const name of ["id", "total", "score", "amount"]) {
+      expect(postgres).toContain(`CHECK ("${name}" >= 0)`);
+    }
+  });
+
+  test("rejects negative values when encoding unsigned fields", () => {
+    const invalid = [
+      [items.id, -1],
+      [items.total, "-1"],
+      [items.total, -1n],
+      [items.score, -0.5],
+      [items.amount, "-0.01"],
+    ] as const;
+    for (const [column, value] of invalid) {
+      try {
+        encode(column, value);
+        throw new Error(`expected VALIDATION for ${column.name}`);
+      } catch (error) {
+        expect(error).toBeInstanceOf(OrmError);
+        expect((error as OrmError).code).toBe("VALIDATION");
+      }
+    }
+    expect(encode(items.id, 0)).toBe(0);
+    expect(encode(items.total, "18446744073709551615")).toBe(18446744073709551615n);
+    expect(encode(items.score, 1.5)).toBe(1.5);
+    expect(encode(items.amount, "0.00")).toBe("0.00");
+  });
+});
+
 describe("text scalar", () => {
   const schema = parseSchema("model Doc {\n  id: int @id @auto\n  body?: text\n}");
 

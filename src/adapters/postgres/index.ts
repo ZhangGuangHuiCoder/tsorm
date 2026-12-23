@@ -523,6 +523,9 @@ class PostgresDialect extends BaseDialect {
         if (c.enum) {
           sql += ` CHECK (${name} IN (${c.enum.map(postgresLiteral).join(",")}))`;
         }
+        if (c.unsigned && ["int", "bigint", "number", "decimal"].includes(c.type)) {
+          sql += ` CHECK (${name} >= 0)`;
+        }
         return sql;
       });
       if (t.primaryKey?.length) {

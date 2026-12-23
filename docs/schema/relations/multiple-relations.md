@@ -4,11 +4,13 @@ description: Declare more than one relation between the same two models in schem
 
 # Multiple Relations
 
-Two models can share several relations — a post has an author and a reviewer, a user has a billing and a shipping address. Each relation is declared separately, and each owning field generates its own foreign key column.
+- Two models can share several relations — a post has an author and a reviewer, a user has a billing and a shipping address.
+- Each relation is declared separately, and each owning field generates its own foreign key column.
 
 ## Definition
 
-Every relation is a separate owning field. Each inverse names its counterpart with `@via`: `authored` refers to `author`, `reviewed` to `reviewer`.
+- Every relation is a separate owning field.
+- Each inverse names its counterpart with `@via`: `authored` refers to `author`, `reviewed` to `reviewer`.
 
 ## Example
 

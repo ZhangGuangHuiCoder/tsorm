@@ -8,7 +8,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@ofis/tsorm.svg)](https://www.npmjs.com/package/@ofis/tsorm)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-%E2%89%A5%2020.0-brightgreen.svg)](https://nodejs.org)
+[![Node.js](https://img.shields.io/badge/node-%E2%89%A5%2022-brightgreen.svg)](https://nodejs.org)
 
 </div>
 
@@ -30,7 +30,7 @@
 npm install @ofis/tsorm
 ```
 
-Requires Node.js 20.0+, the same floor as the bundled `mariadb` driver.
+Requires Node.js 22+.
 
 ## Usage
 
@@ -53,19 +53,19 @@ model Post {
 Generate the client and create the tables in the MySQL database used below (any MySQL 8.0.16+, MariaDB 10.6+ or PostgreSQL 14+ server works the same way):
 
 ```bash
-docker run --name tsorm-mysql -e MYSQL_ROOT_PASSWORD=test_password -e MYSQL_DATABASE=app -p 127.0.0.1:3306:3306 -d mysql:8.0
+docker run -d -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -e MYSQL_DATABASE=demo -p 3306:3306 mysql:8.0
 ```
 
 ```bash
 tsorm generate --schema schema.orm --out generated/client.ts
-DATABASE_URL=mysql://root:test_password@127.0.0.1:3306/app tsorm push --schema schema.orm
+DATABASE_URL=mysql://root@127.0.0.1:3306/demo tsorm push --schema schema.orm
 ```
 
 ```ts
 import { createClient } from "./generated/client.ts";
 
 const db = createClient({
-  connection: "mysql://root:test_password@127.0.0.1:3306/app",
+  connection: "mysql://root@127.0.0.1:3306/demo",
 });
 
 await db.user.create({
@@ -89,4 +89,4 @@ bun run build
 | `bun run release [level]` | Tags the bumped version and pushes it for CI to publish                           |
 | `bun run docs`            | Serves the docs locally (English `/`, 中文 `/zh/`)                                |
 
-Unit tests run without a database; integration targets auto-join when reachable, and `TEST_DATABASES=postgres,mysql` pins them explicitly. See [Development & Validation](docs/guide/development.md) for the full workflow, connection variables and server coverage.
+Unit tests run without a database; integration targets auto-join when reachable, and `TEST_DATABASES=postgres,mysql` pins them explicitly.

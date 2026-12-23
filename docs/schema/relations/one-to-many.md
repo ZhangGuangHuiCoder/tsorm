@@ -4,13 +4,16 @@ description: Declare a one-to-many relation in schema.orm, with the owning field
 
 # One-to-Many
 
-A one-to-many relation has one parent row owning many child rows; each child points back at exactly one parent. The child side stores the link and is the owning side, the parent side exposes a collection.
+- A one-to-many relation has one parent row owning many child rows
+- Each child points back at exactly one parent.
+- The child side stores the link and is the owning side, the parent side exposes a collection.
 
 ## Definition
 
-The owning field is required by default (`author: User`) and optional with `?` (`reviewer?: User`). An inverse collection uses `posts: Post[] @via(author)`.
+- The owning field is required by default (`author: User`) and optional with `?` (`reviewer?: User`).
+- An inverse collection uses `posts: Post[] @via(author)`.
 
-The generator derives the foreign key column from the relation:
+- The generator derives the foreign key column from the relation:
 
 - The column name is the relation name followed by the target's primary key name, capitalized: `author: User` with `id: int @id` produces `authorId`. The column type and length are copied from the target's primary key: a target key of `code: string(2) @id` gives `country: Country` a `countryCode: string(2)` column.
 - An optional relation generates a nullable column defaulting to `NULL`; a required relation generates a non-null column.
@@ -38,7 +41,7 @@ await db.post.findMany({ where: { authorId: 1 } });
 await db.post.create({ data: { title: "Hello", authorId: 1 } });
 ```
 
-`@@unique`, `@@index`, and `@@id` accept a relation name, which stands for its foreign key column:
+- `@@unique`, `@@index`, and `@@id` accept a relation name, which stands for its foreign key column:
 
 ```ts
 model Post {

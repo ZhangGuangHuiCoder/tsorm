@@ -6,7 +6,9 @@ description: The PostgreSQL adapter runs on pg with a connection pool, a configu
 
 ## Overview
 
-Built on `pg` (node-postgres). Supports PostgreSQL 14+; server version and target schema are checked on the first operation, not at client creation.
+- Built on `pg` (node-postgres).
+- Supports PostgreSQL 14+
+- Server version and target schema are checked on the first operation, not at client creation.
 
 - Driver: `pg`
 - Connections: a pool; every root request gets its own connection
@@ -15,7 +17,7 @@ Built on `pg` (node-postgres). Supports PostgreSQL 14+; server version and targe
 - Isolation levels: all three, set via `BEGIN ISOLATION LEVEL`
 - Schema: the `schema` query parameter selects the target schema, `public` by default
 
-Physical type mappings are in [Type Mapping](../overview.md#type-mapping).
+- Physical type mappings are in [Type Mapping](../overview.md#type-mapping).
 
 ## Definition
 
@@ -27,7 +29,8 @@ Physical type mappings are in [Type Mapping](../overview.md#type-mapping).
 
 ### Connection Pool
 
-The pool is configured in the connection URL using the node-postgres pool names; times are milliseconds:
+- The pool is configured in the connection URL using the node-postgres pool names
+- Times are milliseconds:
 
 | URL parameter             | Description                                                | Default                          |
 | ------------------------- | ---------------------------------------------------------- | -------------------------------- |
@@ -36,17 +39,19 @@ The pool is configured in the connection URL using the node-postgres pool names;
 | `connectionTimeoutMillis` | How long an acquire waits for a free connection            | no limit                         |
 | `idleTimeoutMillis`       | Idle time before a connection is closed; `0` keeps it open | 10000 ms                         |
 
-node-postgres ignores unknown URL parameters, so the adapter reads these four, passes them to the pool and removes them from the connection string. Only `postgresql://…` URLs are accepted.
+- Node-postgres ignores unknown URL parameters, so the adapter reads these four, passes them to the pool and removes them from the connection string.
+- Only `postgresql://…` URLs are accepted.
 
 ```ts
 const db = createClient({
-  connection: "postgresql://app:password@localhost:5432/app?max=20&min=2&connectionTimeoutMillis=5000&idleTimeoutMillis=60000",
+  connection: "postgresql://postgres@127.0.0.1:5432/demo?max=20&min=2&connectionTimeoutMillis=5000&idleTimeoutMillis=60000",
 });
 ```
 
 ### Session Settings
 
-The adapter sets `search_path` and `standard_conforming_strings` on every connection it checks out. It never changes the session timezone.
+- The adapter sets `search_path` and `standard_conforming_strings` on every connection it checks out.
+- It never changes the session timezone.
 
 ### Type Details
 
@@ -65,19 +70,21 @@ The adapter sets `search_path` and `standard_conforming_strings` on every connec
 import { createClient } from "./generated/client.ts";
 
 const db = createClient({
-  connection: "postgresql://app:password@localhost:5432/app?schema=public",
+  connection: "postgresql://postgres@127.0.0.1:5432/demo?schema=public",
 });
 ```
 
 ### Initialization
 
-Create the tables with [`tsorm push`](../migrations.md#push) or versioned migrations; the adapter itself never creates tables. To export the table-creation SQL without connecting (`DATABASE_URL` only determines the database type):
+- Create the tables with [`tsorm push`](../migrations.md#push) or versioned migrations
+- The adapter itself never creates tables.
+- To export the table-creation SQL without connecting (`DATABASE_URL` only determines the database type):
 
 ```bash
-DATABASE_URL=postgresql://user:pass@host:5432/app tsorm diff --from empty
+DATABASE_URL=postgresql://postgres@127.0.0.1:5432/demo tsorm diff --from empty
 ```
 
-Run it manually with the correct `search_path` and `standard_conforming_strings`.
+- Run it manually with the correct `search_path` and `standard_conforming_strings`.
 
 ### Writes
 
@@ -88,14 +95,16 @@ Run it manually with the correct `search_path` and `standard_conforming_strings`
 
 ### Transactions and Connections
 
-Each root request acquires one connection from the pool for its whole nested query tree or write graph; writes are wrapped in a transaction, plain reads execute directly.
+- Each root request acquires one connection from the pool for its whole nested query tree or write graph
+- Writes are wrapped in a transaction, plain reads execute directly.
 
 - All three isolation levels, set via `BEGIN ISOLATION LEVEL`; the session default applies when omitted (`READ COMMITTED`), and `findManyAndCount` inside a transaction then raises `TRANSACTION_ISOLATION`. Common behavior is in [Transactions](../../client/transactions.md).
 - A failed `ROLLBACK` discards the connection instead of returning it to the pool. `$close()` closes the pool; idle connection failures are caught by pool `error` listeners and do not become unhandled exceptions.
 
 ### Migration Caveats
 
-The connection URL's `schema` query parameter (and `DATABASE_URL`'s) selects the target schema for both queries and migrations. Migrations need `CREATEDB` permission to create the shadow database, or set `SHADOW_DATABASE_URL`.
+- The connection URL's `schema` query parameter (and `DATABASE_URL`'s) selects the target schema for both queries and migrations.
+- Migrations need `CREATEDB` permission to create the shadow database, or set `SHADOW_DATABASE_URL`.
 
 ### Error Mapping
 

@@ -4,7 +4,8 @@ description: Point one relation at several models with morph — schema syntax, 
 
 # Polymorphic Relations
 
-A polymorphic relation references multiple owner models through a discriminator column and an owner key column — for example, an attachment belonging to a post or a user. The database stores both columns without a foreign key constraint.
+- A polymorphic relation references multiple owner models through a discriminator column and an owner key column — for example, an attachment belonging to a post or a user.
+- The database stores both columns without a foreign key constraint.
 
 ## Declaring a Morph
 
@@ -37,7 +38,8 @@ model Attachment {
 
 ## Writing
 
-The inverse side accepts nested `create`, `createMany`, `update`, `upsert`, `updateMany`, `delete`, and `deleteMany`, exactly like a to-many relation. The discriminator and owner key are filled in automatically and cannot be overridden:
+- The inverse side accepts nested `create`, `createMany`, `update`, `upsert`, `updateMany`, `delete`, and `deleteMany`, exactly like a to-many relation.
+- The discriminator and owner key are filled in automatically and cannot be overridden:
 
 ```ts
 await db.post.create({
@@ -65,11 +67,12 @@ await db.attachment.create({
 });
 ```
 
-Ownership transfers — `connect`, `connectOrCreate`, `disconnect`, and `set` — are rejected with `POLYMORPHIC_OPERATION`; to move a record, set the two columns explicitly.
+- Ownership transfers — `connect`, `connectOrCreate`, `disconnect`, and `set` — are rejected with `POLYMORPHIC_OPERATION`
+- To move a record, set the two columns explicitly.
 
 ## Reading
 
-`include`, `_count`, relation filters (`some`, `none`, `every`), and ordering by `_count` work like an ordinary to-many relation, with the discriminator always part of the generated SQL:
+- `include`, `_count`, relation filters (`some`, `none`, `every`), and ordering by `_count` work like an ordinary to-many relation, with the discriminator always part of the generated SQL:
 
 ```ts
 await db.post.findMany({
@@ -79,7 +82,8 @@ await db.post.findMany({
 });
 ```
 
-The forward side is not queryable: `include: { owner: true }` raises `POLYMORPHIC_INCLUDE`, and filtering or ordering by `owner` raises `VALIDATION`. Resolve the owner in application code:
+- The forward side is not queryable: `include: { owner: true }` raises `POLYMORPHIC_INCLUDE`, and filtering or ordering by `owner` raises `VALIDATION`.
+- Resolve the owner in application code:
 
 ```ts
 const attachment = await db.attachment.findUniqueOrThrow({ where: { id: 1 } });
@@ -92,9 +96,10 @@ const owner = attachment.ownerType === "Post" ? await db.post.findUnique({ where
 - The id column of a morph relation is indexed automatically; for owner lookups add `@@index(ownerType, ownerId)`.
 - Migrations treat both columns as ordinary columns. With a literal-union discriminator, adding an owner changes its CHECK constraint; a plain string discriminator, including the shorthand form, does not.
 
-::: warning Referential Integrity
-The database cannot verify that `ownerId` exists in the table named by `ownerType`, and cannot cascade deletes. When rows must never outlive their owner, delete them in the same transaction as the owner, or prefer an ordinary relation.
-:::
+- **Warning: Referential Integrity**
+
+- The database cannot verify that `ownerId` exists in the table named by `ownerType`, and cannot cascade deletes.
+- When rows must never outlive their owner, delete them in the same transaction as the owner, or prefer an ordinary relation.
 
 ## Quick Reference
 

@@ -4,13 +4,15 @@ description: 在 schema.orm 中声明一对多关系：持有方字段、反向�
 
 # 一对多
 
-一对多关系中一个父记录拥有多个子记录，每个子记录只指向一个父记录。链接保存在子记录一侧，子记录是持有方，父记录一侧暴露一个集合。
+- 一对多关系中一个父记录拥有多个子记录，每个子记录只指向一个父记录。
+- 链接保存在子记录一侧，子记录是持有方，父记录一侧暴露一个集合。
 
 ## 定义
 
-持有方默认必需（`author: User`），加 `?` 变可选（`reviewer?: User`）。反向集合使用 `posts: Post[] @via(author)`。
+- 持有方默认必需（`author: User`），加 `?` 变可选（`reviewer?: User`）。
+- 反向集合使用 `posts: Post[] @via(author)`。
 
-外键列由生成器按关系推导：
+- 外键列由生成器按关系推导：
 
 - 列名是关系名加上首字母大写的目标主键名：`author: User` 搭配 `id: int @id` 生成 `authorId`；列的类型和长度与目标主键相同，目标主键是 `code: string(2) @id` 时，`country: Country` 生成 `countryCode: string(2)`。
 - 列的可空性与关系一致：可选关系生成可空列，必需关系生成非空列。
@@ -38,7 +40,7 @@ await db.post.findMany({ where: { authorId: 1 } });
 await db.post.create({ data: { title: "Hello", authorId: 1 } });
 ```
 
-`@@unique`、`@@index` 和 `@@id` 中可以直接写关系名，表示它的外键列：
+- `@@unique`、`@@index` 和 `@@id` 中可以直接写关系名，表示它的外键列：
 
 ```ts
 model Post {

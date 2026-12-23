@@ -27,7 +27,7 @@ const user = await db.user.findUnique({ where: { email: "alice@example.com" } })
 const total = await db.post.count({ where: { published: true } });
 ```
 
-`findUnique` needs a complete unique key: the full primary key (all `@@id` fields), an `@unique` field, or all fields of an `@@unique`.
+- `findUnique` needs a complete unique key: the full primary key (all `@@id` fields), an `@unique` field, or all fields of an `@@unique`.
 
 ## Filters
 
@@ -50,7 +50,7 @@ await db.post.findMany({
 | `gt`, `gte`, `lt`, `lte`             | `string`, `text`, string enums, numeric, `datetime`, `timestamp` | Comparison                             |
 | `contains`, `startsWith`, `endsWith` | `string`, `text`, string enums                                   | String matching                        |
 
-Conditions combine with `AND`, `OR`, and `NOT`, nested at most 12 levels.
+- Conditions combine with `AND`, `OR`, and `NOT`, nested at most 12 levels.
 
 ### Null and Empty Collections
 
@@ -64,11 +64,14 @@ Conditions combine with `AND`, `OR`, and `NOT`, nested at most 12 levels.
 | `AND: []`       | Always true                                              |
 | `OR: []`        | Always false                                             |
 
-`contains`, `startsWith`, and `endsWith` use `LIKE` with automatic escaping; case sensitivity depends on the database and collation (see [Remaining Differences](../databases/overview.md#remaining-differences)). `mode: 'insensitive'` makes a string condition case-insensitive; PostgreSQL uses `ILIKE` for patterns, MySQL / MariaDB `LOWER()`.
+- `contains`, `startsWith`, and `endsWith` use `LIKE` with automatic escaping
+- Case sensitivity depends on the database and collation (see [Remaining Differences](../databases/overview.md#remaining-differences)).
+- `mode: 'insensitive'` makes a string condition case-insensitive
+- PostgreSQL uses `ILIKE` for patterns, MySQL / MariaDB `LOWER()`.
 
 ### JSON Fields
 
-JSON fields are filtered by path, where the path consists of object keys and array indices:
+- JSON fields are filtered by path, where the path consists of object keys and array indices:
 
 ```ts
 await db.account.findMany({
@@ -85,7 +88,7 @@ await db.account.findMany({
 | `gt`, `gte`, `lt`, `lte`                                    | Numeric comparison; non-numeric values never match                                                |
 | `string_contains`, `string_starts_with`, `string_ends_with` | String matching; non-string values never match                                                    |
 
-Use ordinary scalar fields for ordering, deduplication, and grouping.
+- Use ordinary scalar fields for ordering, deduplication, and grouping.
 
 ## Relation Filters
 
@@ -108,7 +111,8 @@ await db.user.findMany({
 
 ## Projections
 
-`select` chooses returned fields, `include` attaches relations, `omit` removes fields; return types are inferred accordingly.
+- `select` chooses returned fields, `include` attaches relations, `omit` removes fields
+- Return types are inferred accordingly.
 
 ```ts
 const users = await db.user.findMany({
@@ -129,7 +133,7 @@ const posts = await db.post.findMany({
 
 ## Relation Loading
 
-To-many relations accept `where`, `orderBy`, `skip`, and `take`, with pagination computed per parent record:
+- To-many relations accept `where`, `orderBy`, `skip`, and `take`, with pagination computed per parent record:
 
 ```ts
 await db.user.findMany({
@@ -139,11 +143,12 @@ await db.user.findMany({
 });
 ```
 
-To-one relations only accept `select`, `include`, `omit`, and `deleted`.
+- To-one relations only accept `select`, `include`, `omit`, and `deleted`.
 
 ## Relation Counts
 
-`_count` in `select` or `include` counts without loading child records; no match gives `0`.
+- `_count` in `select` or `include` counts without loading child records
+- No match gives `0`.
 
 ```ts
 const users = await db.user.findMany({
@@ -154,7 +159,7 @@ const users = await db.user.findMany({
 });
 ```
 
-`_count: true` counts all to-many relations of the model.
+- `_count: true` counts all to-many relations of the model.
 
 ## Ordering
 
@@ -171,24 +176,26 @@ await db.post.findMany({
 await db.user.findMany({ orderBy: { name: { sort: "desc", nulls: "last" } } });
 ```
 
-When ordering by a relation, a to-one relation uses target-model fields, a to-many relation orders by count:
+- When ordering by a relation, a to-one relation uses target-model fields, a to-many relation orders by count:
 
 ```ts
 await db.post.findMany({ orderBy: { author: { email: "asc" } } });
 await db.user.findMany({ orderBy: { posts: { _count: "desc" } } });
 ```
 
-Relation ordering runs through correlated subqueries, excludes soft-deleted targets, and cannot be combined with `cursor`.
+- Relation ordering runs through correlated subqueries, excludes soft-deleted targets, and cannot be combined with `cursor`.
 
 ## Pagination
 
-`skip` must be a non-negative integer. A top-level `take` may be negative: the last N records by `orderBy`, still returned in `orderBy` order:
+- `skip` must be a non-negative integer.
+- A top-level `take` may be negative: the last N records by `orderBy`, still returned in `orderBy` order:
 
 ```ts
 await db.post.findMany({ orderBy: { id: "asc" }, take: -10 });
 ```
 
-`take` in a relation query must be a non-negative integer. A negative `take` cannot be combined with `distinct`.
+- `take` in a relation query must be a non-negative integer.
+- A negative `take` cannot be combined with `distinct`.
 
 ### Cursor Pagination
 
@@ -201,7 +208,9 @@ await db.post.findMany({
 });
 ```
 
-The result includes the cursor record itself (`skip: 1` to pass it; a missing cursor returns an empty array). A negative `take` pages backwards from the cursor ("previous page"):
+- The result includes the cursor record itself (`skip: 1` to pass it
+- A missing cursor returns an empty array).
+- A negative `take` pages backwards from the cursor ("previous page"):
 
 ```ts
 await db.post.findMany({
@@ -214,7 +223,7 @@ await db.post.findMany({
 
 ## Deduplication
 
-`distinct` picks the first record per group by `orderBy` (via window functions), then paginates:
+- `distinct` picks the first record per group by `orderBy` (via window functions), then paginates:
 
 ```ts
 await db.post.findMany({
@@ -235,7 +244,10 @@ const { data, total } = await db.account.findManyAndCount({
 });
 ```
 
-`total` applies the same `where`, soft-delete visibility, and `distinct`; `cursor`, `skip`, `take`, and projections do not affect it. Standalone calls open a `repeatable read` read-only snapshot transaction and reuse an existing one, but raise `TRANSACTION_ISOLATION` at `read committed`, since the two reads could diverge. See [Transactions](./transactions.md#isolation-levels).
+- `total` applies the same `where`, soft-delete visibility, and `distinct`
+- `cursor`, `skip`, `take`, and projections do not affect it.
+- Standalone calls open a `repeatable read` read-only snapshot transaction and reuse an existing one, but raise `TRANSACTION_ISOLATION` at `read committed`, since the two reads could diverge.
+- See [Transactions](./transactions.md#isolation-levels).
 
 ## Next Steps
 

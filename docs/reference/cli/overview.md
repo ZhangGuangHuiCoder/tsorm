@@ -4,7 +4,7 @@ description: How to run the tsorm command-line tool and what each command does.
 
 # CLI
 
-Installing `@ofis/tsorm` provides the `tsorm` command:
+- Installing `@ofis/tsorm` provides the `tsorm` command:
 
 ```bash
 tsorm <command> [options]
@@ -14,13 +14,16 @@ tsorm <command> [options]
 - Global install (`npm install -g @ofis/tsorm`): run from any terminal.
 - No install: `npx @ofis/tsorm <command>`.
 
-Most commands can use defaults; `resolve` requires exactly one of `--applied` or `--rolled-back`. Paths are relative to the current directory. On failure the error goes to stderr and the exit code is 1.
+- Most commands can use defaults
+- `resolve` requires exactly one of `--applied` or `--rolled-back`.
+- Paths are relative to the current directory.
+- On failure the error goes to stderr and the exit code is 1.
 
 ## Commands
 
 ### Migration Commands
 
-Generate, apply, and repair versioned migrations — details in [Versioned Migrations](../../databases/migrations.md):
+- Generate, apply, and repair versioned migrations — details in [Versioned Migrations](../../databases/migrations.md):
 
 | Command   | Description                                             | Options                                         |
 | --------- | ------------------------------------------------------- | ----------------------------------------------- |
@@ -30,7 +33,7 @@ Generate, apply, and repair versioned migrations — details in [Versioned Migra
 
 ### Sync Commands
 
-Compare structure (`diff`, using migration history by default), or synchronize directly without recording a migration (`push`):
+- Compare structure (`diff`, using migration history by default), or synchronize directly without recording a migration (`push`):
 
 | Command | Description                                  | Options                     |
 | ------- | -------------------------------------------- | --------------------------- |
@@ -39,7 +42,7 @@ Compare structure (`diff`, using migration history by default), or synchronize d
 
 ### Schema Tooling Commands
 
-Check the schema file and generate the client:
+- Check the schema file and generate the client:
 
 | Command    | Description                    | Options                                           |
 | ---------- | ------------------------------ | ------------------------------------------------- |

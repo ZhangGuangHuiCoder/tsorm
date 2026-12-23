@@ -5,7 +5,7 @@ import type { OrderBy, Where } from "../../src/index.ts";
 
 /** Query and write results: should appear as flat objects ordered by the model's field layout. */
 export async function results() {
-  const db = createClient({ connection: "file::memory:" });
+  const db = createClient({ connection: "postgresql://u:p@localhost/app" });
   const created = await db.user.create({
     data: { email: "a", profile: { create: { bio: "x" } }, posts: { create: [{ title: "t" }] } },
     include: { profile: true, posts: { include: { tags: true } } },
@@ -31,7 +31,7 @@ export async function results() {
 
 /** Method signatures and clients: should display short named types, not expanded internal definitions. */
 export async function signatures() {
-  const db = createClient({ connection: "file::memory:" });
+  const db = createClient({ connection: "postgresql://u:p@localhost/app" });
   const findMany = db.user.findMany;
   const create = db.post.create;
   const aggregate = db.post.aggregate;

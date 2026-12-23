@@ -4,11 +4,14 @@ description: Nested writes of related records inside create and update, with the
 
 # Relation Writes
 
-Nested writes share one transaction with the parent write and the result projection; any failing step rolls back everything. Recursion is at most 8 levels deep.
+- Nested writes share one transaction with the parent write and the result projection
+- Any failing step rolls back everything.
+- Recursion is at most 8 levels deep.
 
 ## Writing Inside create
 
-`create` inputs support `create`, `connect`, and `connectOrCreate`; to-many direct foreign key relations also support `createMany`.
+- `create` inputs support `create`, `connect`, and `connectOrCreate`
+- To-many direct foreign key relations also support `createMany`.
 
 ```ts
 await db.user.create({
@@ -39,7 +42,9 @@ await db.user.create({
 });
 ```
 
-A required relation can be assigned through the foreign key field (such as `authorId`) or the relation field (such as `author`), but not both. `connectOrCreate` creates the record when the one named by `where` is missing; under concurrency a unique conflict is still possible.
+- A required relation can be assigned through the foreign key field (such as `authorId`) or the relation field (such as `author`), but not both.
+- `connectOrCreate` creates the record when the one named by `where` is missing
+- Under concurrency a unique conflict is still possible.
 
 ## Writing Inside update
 
@@ -78,7 +83,8 @@ await db.post.update({
 | `deleteMany`      | —                                | Filter condition or array                                      |
 | `createMany`      | —                                | `{ data, skipDuplicates? }`, direct foreign key relations only |
 
-A to-one relation may specify only one operation at a time. A to-many relation can combine multiple operations, and a single request can update multiple relation fields.
+- A to-one relation may specify only one operation at a time.
+- A to-many relation can combine multiple operations, and a single request can update multiple relation fields.
 
 ```ts
 await db.user.update({
@@ -101,9 +107,10 @@ await db.post.update({
 
 ### Execution Order
 
-Operations on the same to-many relation run in this order, each re-reading the current set of links: `set` → `disconnect` → `delete` → `deleteMany` → `connect` → `connectOrCreate` → `create` → `createMany` → `update` → `updateMany` → `upsert`
+- Operations on the same to-many relation run in this order, each re-reading the current set of links: `set` → `disconnect` → `delete` → `deleteMany` → `connect` → `connectOrCreate` → `create` → `createMany` → `update` → `updateMany` → `upsert`
 
-Array items in nested `upsert` also run sequentially, using the relation state left by earlier items. Internal membership and key queries are unaffected by global `omit`.
+- Array items in nested `upsert` also run sequentially, using the relation state left by earlier items.
+- Internal membership and key queries are unaffected by global `omit`.
 
 ## Rules
 
@@ -123,9 +130,9 @@ Array items in nested `upsert` also run sequentially, using the relation state l
 
 - Nested `updateMany` accepts only scalar updates; `createMany` works on direct foreign key relations with scalar fields only.
 
-::: warning Concurrent unique conflicts
-`connectOrCreate` and nested `upsert` may fall back to read-then-write inside a transaction, so a concurrent unique conflict is still possible.
-:::
+- **Warning: Concurrent unique conflicts**
+
+- `connectOrCreate` and nested `upsert` may fall back to read-then-write inside a transaction, so a concurrent unique conflict is still possible.
 
 ## Next Steps
 

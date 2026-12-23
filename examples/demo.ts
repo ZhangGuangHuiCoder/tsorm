@@ -15,8 +15,8 @@ const logger: Logger = (event) => {
 /** 连接 compose.yaml 的本地实例，建表与客户端共用同一个库。 */
 function target(database: string): string {
   const urls: Record<string, string> = {
-    mysql: "mysql://root:test_password@127.0.0.1:3307/test_database?allowPublicKeyRetrieval=true",
-    pgsql: "postgresql://postgres:test_password@127.0.0.1:5433/test_database",
+    mysql: "mysql://root@127.0.0.1:3307/demo?allowPublicKeyRetrieval=true",
+    pgsql: "postgresql://postgres@127.0.0.1:5433/demo",
   };
   const url = urls[database];
   if (!url) {

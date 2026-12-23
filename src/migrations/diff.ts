@@ -440,8 +440,8 @@ function parseSqlType(text: string): ParsedSqlType {
     : [];
   let base = trimmed.toLowerCase().replace(/\s+/g, " ");
   base = base.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
-  const unsigned = /\bunsigned\b/.test(base);
-  base = base.replace(/\b(?:un)?signed\b/g, " ").replace(/\s+/g, " ").trim();
+  const unsigned = /\b(?:unsigned|zerofill)\b/.test(base);
+  base = base.replace(/\b(?:unsigned|signed|zerofill)\b/g, " ").replace(/\s+/g, " ").trim();
   const temporal = /^(timestamp|time)\s+with(out)?\s+time\s+zone$/.exec(base);
   if (temporal) {
     base = temporal[1] + (temporal[2] ? "" : "tz");
@@ -468,8 +468,9 @@ export function isTypeWidening(from: string, to: string): boolean {
       return (b.args[0] ?? defaultLength) >= (a.args[0] ?? defaultLength);
     }
     if (a.base === "decimal") {
+      // 省略精度的默认值因方言而异（可能是固定精度，也可能是任意精度），无法证明是扩容。
       if (!a.args.length || !b.args.length) {
-        return a.args.length >= b.args.length;
+        return false;
       }
       const aScale = a.args[1] ?? 0;
       const bScale = b.args[1] ?? 0;
@@ -487,7 +488,7 @@ export function isTypeWidening(from: string, to: string): boolean {
     return bInt > aInt && (a.unsigned || !b.unsigned);
   }
   if (a.base === "float" && b.base === "double") {
-    return true;
+    return a.unsigned || !b.unsigned;
   }
   const defaults = lengthDefaults[a.base];
   if (a.base === "char" && b.base === "varchar") {

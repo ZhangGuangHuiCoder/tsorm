@@ -4,12 +4,13 @@ description: 用 $extend 扩展客户端：在现有客户端之上叠加虚拟�
 
 # 扩展
 
-`$extend` 合并 `virtuals` 与 `omit` 配置并返回新客户端，不修改原客户端，两者共享适配器连接。连接与运行时选项仍由 `createClient` 配置。
+- `$extend` 合并 `virtuals` 与 `omit` 配置并返回新客户端，不修改原客户端，两者共享适配器连接。
+- 连接与运行时选项仍由 `createClient` 配置。
 
 ## 扩展客户端
 
 ```ts
-const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" });
+const db = createClient({ connection: "mysql://root@127.0.0.1:3306/demo" });
 
 const extended = db.$extend({
   virtuals: {
@@ -32,12 +33,16 @@ rows[0].displayName; // 在客户端上计算
 | `virtuals` | 在已配置的虚拟字段之上追加 |
 | `omit`     | 在当前全局 omit 之上叠加   |
 
-内联 `compute` 参数的类型为所在模型的完整行，但运行时只暴露 `needs` 声明的字段；见[虚拟字段](./virtual-fields.md)。
+- 内联 `compute` 参数的类型为所在模型的完整行，但运行时只暴露 `needs` 声明的字段
+- 见[虚拟字段](./virtual-fields.md)。
 
-`omit` 适合密码哈希这类默认不应返回的字段。它作用于所有返回记录的方法和嵌套关系；用查询中的 `select` 或 `omit: { 字段: false }` 可以取回。过滤、排序和唯一查找不受影响：
+- `omit` 适合密码哈希这类默认不应返回的字段。
+- 它作用于所有返回记录的方法和嵌套关系
+- 用查询中的 `select` 或 `omit: { 字段: false }` 可以取回。
+- 过滤、排序和唯一查找不受影响：
 
 ```ts
-const db = createClient({ connection: "mysql://root:test_password@127.0.0.1:3306/app" }).$extend({
+const db = createClient({ connection: "mysql://root@127.0.0.1:3306/demo" }).$extend({
   omit: { user: { name: true } },
 });
 await db.user.findUnique({ where: { id: 1 } }); // 不含 name
@@ -57,11 +62,11 @@ const withProfile = withShared.$extend({ omit: { user: { name: true } } });
 
 - **逐模型校验。** 调用 `$extend` 时按物理标量字段校验 `needs`；字段缺失或依赖其他虚拟字段都会报错。
 
-内部关系校验始终使用物理键，不受全局字段排除影响。
+- 内部关系校验始终使用物理键，不受全局字段排除影响。
 
 ## 共享生命周期
 
-扩展后的客户端与原客户端共享连接、日志和生命周期状态：
+- 扩展后的客户端与原客户端共享连接、日志和生命周期状态：
 
 - 在 `$transaction` 回调内通过扩展后的客户端执行的查询参与同一事务、随事务一起回滚；任一客户端调用 `$close`，全部客户端的连接都会关闭。
 

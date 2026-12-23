@@ -4,7 +4,9 @@ description: Run the same operations as the tsorm CLI from code, with function c
 
 # Calling from Code
 
-Every command has a function counterpart, so you can run the same operations inside your program: migrate at application startup, reset the database in test setup, or check drift in a deploy script. Migration commands come from `@ofis/tsorm/migrations`; schema validation and generation use `parseSchema` and `generateClient` from `@ofis/tsorm/schema`.
+- Every command has a function counterpart, so you can run the same operations inside your program: migrate at application startup, reset the database in test setup, or check drift in a deploy script.
+- Migration commands come from `@ofis/tsorm/migrations`
+- Schema validation and generation use `parseSchema` and `generateClient` from `@ofis/tsorm/schema`.
 
 ## Functions
 
@@ -21,7 +23,7 @@ Every command has a function counterpart, so you can run the same operations ins
 
 ## Migration Types
 
-`@ofis/tsorm/migrations` also exports these types for typing your own wrappers:
+- `@ofis/tsorm/migrations` also exports these types for typing your own wrappers:
 
 | Type                | Meaning                                                              |
 | ------------------- | -------------------------------------------------------------------- |
@@ -36,11 +38,14 @@ Every command has a function counterpart, so you can run the same operations ins
 
 ## Common Options
 
-Migration functions require an options object; pass `{}` to use defaults. The table above shows awaited results. Common options:
+- Migration functions require an options object
+- Pass `{}` to use defaults.
+- The table above shows awaited results.
+- Common options:
 
 | Option              | Default         | CLI counterpart                                                                |
 | ------------------- | --------------- | ------------------------------------------------------------------------------ |
-| `url`               | `file:./dev.db` | `DATABASE_URL`                                                                 |
+| `url`               | Required        | `DATABASE_URL`                                                                 |
 | `shadowDatabaseUrl` | None            | `SHADOW_DATABASE_URL`                                                          |
 | `schema`            | `schema.orm`    | `--schema`                                                                     |
 | `cwd`               | `process.cwd()` | The current directory; relative paths resolve against it                       |
@@ -50,7 +55,7 @@ Migration functions require an options object; pass `{}` to use defaults. The ta
 
 ## Differences from the CLI
 
-- **No environment variables are read.** Pass `url: process.env.DATABASE_URL` yourself; otherwise the function uses `file:./dev.db`.
+- **No environment variables are read.** Pass `url: process.env.DATABASE_URL` yourself; otherwise the function throws `INVALID_URL`.
 - **Nothing is printed** unless you pass `log`, for example `log: console.log`.
 - **Nothing is asked.** Without `prompt`, a step that needs confirmation throws `NON_INTERACTIVE`; set `force: true` to accept it. `confirm` returning `false` throws `ABORTED`.
 - **Errors are thrown, not exit codes.** Migration functions throw `MigrationError` with a `code`, such as `NON_INTERACTIVE` or `DATABASE_NOT_FOUND`. `status` and `diff` report results in their return value, so read `exitCode` or `diff.empty` instead.
@@ -87,7 +92,7 @@ if (!drift.diff.empty) {
 ```ts
 import { push } from "@ofis/tsorm/migrations";
 
-await push({ url: "file:./test.db", reset: true, force: true });
+await push({ url: "postgresql://postgres@127.0.0.1:5432/demo_test", reset: true, force: true });
 ```
 
 ### Generate the Client
@@ -101,7 +106,8 @@ mkdirSync("generated", { recursive: true });
 writeFileSync("generated/client.ts", generateClient(schema));
 ```
 
-`runtimeImport` defaults to `'@ofis/tsorm'`, so the generated file resolves the runtime through the package's `exports` regardless of where it lives. `generateClient` only returns the source, so create the target directory first.
+- `runtimeImport` defaults to `'@ofis/tsorm'`, so the generated file resolves the runtime through the package's `exports` regardless of where it lives.
+- `generateClient` only returns the source, so create the target directory first.
 
 ### Confirm in Your Own UI
 
@@ -123,7 +129,8 @@ try {
 }
 ```
 
-`askUser` stands for your own confirmation dialog; return `true` to continue.
+- `askUser` stands for your own confirmation dialog
+- Return `true` to continue.
 
 ## Next Steps
 

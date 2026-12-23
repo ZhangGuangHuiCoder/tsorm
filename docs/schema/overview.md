@@ -6,7 +6,7 @@ description: Field types, defaults, field attributes, and reserved names in sche
 
 ## Model Basics
 
-Every model must have a primary key: `@id` for a single-field key and `@@id` for a composite key.
+- Every model must have a primary key: `@id` for a single-field key and `@@id` for a composite key.
 
 ```ts
 model User {
@@ -18,7 +18,7 @@ model User {
 }
 ```
 
-A field is `name[?]: type [= default] [attributes...]`, with attributes written after the default:
+- A field is `name[?]: type [= default] [attributes...]`, with attributes written after the default:
 
 ```ts
 model Token {
@@ -44,11 +44,16 @@ model Token {
 | `json<T>`              | Typed JSON, see [Typed JSON](./json.md)                                                                            |
 | `bytes`                | Binary data, read and written as `Uint8Array`                                                                      |
 
-A `?` after the field name makes it nullable; without an explicit default it defaults to `NULL`. Physical type mappings are listed in [Type Mapping](../databases/overview.md#type-mapping). Values beyond a declared decimal precision or scale raise `VALIDATION`; without `(p, s)` only database limits apply (MySQL `DECIMAL(65,30)`).
+- A `?` after the field name makes it nullable
+- Without an explicit default it defaults to `NULL`.
+- Physical type mappings are listed in [Type Mapping](../databases/overview.md#type-mapping).
+- Values beyond a declared decimal precision or scale raise `VALIDATION`
+- Without `(p, s)` only database limits apply (MySQL `DECIMAL(65,30)`).
 
 ### Why `string` Defaults to 191
 
-MySQL's older row formats cap indexes at 767 bytes and utf8mb4 uses 4 bytes per character, giving 767÷4 = 191. Use `string(n)` for longer fields.
+- MySQL's older row formats cap indexes at 767 bytes and utf8mb4 uses 4 bytes per character, giving 767÷4 = 191.
+- Use `string(n)` for longer fields.
 
 ## Defaults
 
@@ -65,16 +70,20 @@ MySQL's older row formats cap indexes at 767 bytes and utf8mb4 uses 4 bytes per 
 | `@id`            | Single-field primary key                                                                                                               |
 | `@auto`          | Auto-generated ID, only for `int @id` or `bigint @id` without a default value                                                          |
 | `@unique`        | Single-field unique constraint                                                                                                         |
+| `@unsigned`      | Non-negative numeric column (`int`, `bigint`, `number`, `decimal`); MySQL adds `UNSIGNED`, PostgreSQL adds `CHECK (col >= 0)`           |
 | `@updatedAt`     | Set to the current time on create and every update; only for `datetime`/`timestamp` without a default, `@id` or `@unique`              |
 | `@map("name")`   | Column name in the database, see [Name Mapping](./attributes.md#name-mapping)                                                          |
 | `@via(field)`    | Declares the field on the other model that the back relation points to                                                                 |
 | `@relation(...)` | Binds one explicit foreign key field and configures referential actions, see [Referential Actions](./relations/referential-actions.md) |
 
-`@updatedAt` may be omitted on create. Any ORM update that writes a field refreshes it; an explicit value wins, and soft delete or restore leaves it unchanged.
+- `@updatedAt` may be omitted on create.
+- Any ORM update that writes a field refreshes it
+- An explicit value wins, and soft delete or restore leaves it unchanged.
 
 ## Table Prefix
 
-A top-level `prefix` adds the same prefix to every physical table name; model names and the client API stay the same:
+- A top-level `prefix` adds the same prefix to every physical table name
+- Model names and the client API stay the same:
 
 ```ts
 prefix "app_"
@@ -89,7 +98,8 @@ model User {
 
 ## Ignoring Tables
 
-Declare the tables this schema does not manage with a top-level `ignore`; migration commands skip them:
+- Declare the tables this schema does not manage with a top-level `ignore`
+- Migration commands skip them:
 
 ```ts
 ignore ["legacy_*", "misc"]
@@ -104,7 +114,9 @@ model User {
 
 ## Reserved Names
 
-Models and fields cannot use reserved names — `AND`, `OR`, `NOT`, `_count`, `constructor`, `prototype`, `__proto__` — nor start with `$` (fields also not `__orm_`). Validate a schema file with [`tsorm validate`](../reference/cli/overview.md#commands); syntax errors include line and column numbers.
+- Models and fields cannot use reserved names — `AND`, `OR`, `NOT`, `_count`, `constructor`, `prototype`, `__proto__` — nor start with `$` (fields also not `__orm_`).
+- Validate a schema file with [`tsorm validate`](../reference/cli/overview.md#commands)
+- Syntax errors include line and column numbers.
 
 ## Next Steps
 

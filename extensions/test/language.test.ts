@@ -250,3 +250,21 @@ describe("references and rename", () => {
     expect(renameError({ kind: "field", model: "User", name: "id" }, "bad name")).toBeDefined();
   });
 });
+
+describe("unsigned completion", () => {
+  const labels = (source: string) => {
+    return suggestions(source, source.length).map((item) => {
+      return item.label;
+    });
+  };
+  test("suggests @unsigned only for numeric fields", () => {
+    expect(labels("model A {\n  id: int @id\n  count: int @")).toContain("unsigned");
+    expect(labels("model A {\n  id: int @id\n  name: string @")).not.toContain("unsigned");
+  });
+  test("documents and parses the completion", () => {
+    expect(help.unsigned).toContain("UNSIGNED");
+    expect(() => {
+      return parseSchema("model A {\n  id: int @id\n  count: int @unsigned\n}");
+    }).not.toThrow();
+  });
+});

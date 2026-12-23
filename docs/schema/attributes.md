@@ -4,7 +4,8 @@ description: Composite constraints and keys, indexes, name mapping, comments, an
 
 # Model Attributes
 
-Model attributes are declared inside the model body and start with `@@`. They constrain the table as a whole rather than a single field.
+- Model attributes are declared inside the model body and start with `@@`.
+- They constrain the table as a whole rather than a single field.
 
 ## Composite Unique Constraints and Indexes
 
@@ -19,12 +20,13 @@ model Membership {
 }
 ```
 
-- `@@id`, `@@unique`, and `@@index` take comma-separated bare field names; `@@index([email])` fails with `Field lists take bare names, not brackets`. `@via` takes exactly one owning relation name, while `@@softDelete` takes at most one field name.
+- `@@id`, `@@unique`, and `@@index` take comma-separated bare field names. `@via` takes exactly one owning relation name, while `@@softDelete` takes at most one field name.
 - `string` without a length is `string(191)`, so string fields can be indexed, unique, or used as a string primary key without extra annotations, see [Why `string` Defaults to 191](./overview.md#why-string-defaults-to-191). `text` is unbounded and cannot be a key or indexed.
 
 ## Composite Primary Keys
 
-Primary key fields are immutable through the ORM, including composite key components and their bound relations. Use a surrogate primary key and a unique business key when identifiers must change.
+- Primary key fields are immutable through the ORM, including composite key components and their bound relations.
+- Use a surrogate primary key and a unique business key when identifiers must change.
 
 ```ts
 model Membership {
@@ -41,14 +43,16 @@ model Membership {
 
 ## Surrogate Keys Instead of Composite Keys
 
-Foreign keys can only reference a single-field primary key, and `@relation(field: ...)` names exactly one column. If a model may ever be referenced by another model, give it a surrogate key instead of `@@id`:
+- Foreign keys can only reference a single-field primary key, and `@relation(field: ...)` names exactly one column.
+- If a model may ever be referenced by another model, give it a surrogate key instead of `@@id`:
 
 - Use a primary key with no business meaning: `id: int @id @auto`, or `bigint`, or `string(36) = uuid()`.
 - Keep the former composite key as `@@unique(...)` so the database still enforces it, and let other models reference the single `id` column.
 
 ### Line Items
 
-A line item is identified by its order and line number. Declare that pair as a unique constraint, and a refund needs only one foreign key column, `lineId`:
+- A line item is identified by its order and line number.
+- Declare that pair as a unique constraint, and a refund needs only one foreign key column, `lineId`:
 
 ```ts
 model Order {
@@ -75,7 +79,8 @@ model Refund {
 
 ### Associations with Extra Fields
 
-An implicit many-to-many join table holds only the two foreign keys. When the association carries its own data, declare it as a regular model with a one-to-many relation from each side:
+- An implicit many-to-many join table holds only the two foreign keys.
+- When the association carries its own data, declare it as a regular model with a one-to-many relation from each side:
 
 ```ts
 model User {
@@ -101,7 +106,7 @@ model Membership {
 
 ### Multi-Tenancy
 
-A child model stores both the tenant and its parent, so filtering by tenant needs no join:
+- A child model stores both the tenant and its parent, so filtering by tenant needs no join:
 
 ```ts
 model Tenant {
@@ -128,13 +133,15 @@ model Task {
 }
 ```
 
-::: warning Cross-table consistency is up to the application
-With single-column foreign keys the database only checks that `projectId` exists, not that `task.tenantId` equals `project.tenantId`. When creating a task, read the tenant from the project instead of accepting both from the caller.
-:::
+- **Warning: Cross-table consistency is up to the application**
+
+- With single-column foreign keys the database only checks that `projectId` exists, not that `task.tenantId` equals `project.tenantId`.
+- When creating a task, read the tenant from the project instead of accepting both from the caller.
 
 ## Name Mapping
 
-`@map` and `@@map` set the column and table names in the database; client code still uses the names from the model:
+- `@map` and `@@map` set the column and table names in the database
+- Client code still uses the names from the model:
 
 ```ts
 model Account {
@@ -146,11 +153,12 @@ model Account {
 }
 ```
 
-Migrations follow database names: renaming a field while keeping `@map` produces no migration, while changing the `@map` value drops the old column and adds a new one. Raw SQL must use the database names.
+- Migrations follow database names: renaming a field while keeping `@map` produces no migration, while changing the `@map` value drops the old column and adds a new one.
+- Raw SQL must use the database names.
 
 ## Comments
 
-`//` comments are stored in the database: comment lines immediately before a model become the table comment, and a trailing comment on a field line becomes the column comment:
+- `//` comments are stored in the database: comment lines immediately before a model become the table comment, and a trailing comment on a field line becomes the column comment:
 
 ```ts
 // Notes table
@@ -160,15 +168,21 @@ model Note {
 }
 ```
 
-Consecutive comment lines are joined with newlines; standalone lines between fields and `/* */` blocks are not stored, and the limit is 1024 characters. Both MySQL and PostgreSQL persist comments, and migrations track them.
+- Consecutive comment lines are joined with newlines
+- Standalone lines between fields and `/* */` blocks are not stored, and the limit is 1024 characters.
+- Both MySQL and PostgreSQL persist comments, and migrations track them.
 
 ## Soft Delete
 
-`@@softDelete(field)` selects a nullable `datetime` or `timestamp` management field; `@@softDelete()` defaults to `deletedAt` and adds it when absent. See [Soft Delete](./soft-delete.md).
+- `@@softDelete(field)` selects a nullable `datetime` or `timestamp` management field
+- `@@softDelete()` defaults to `deletedAt` and adds it when absent.
+- See [Soft Delete](./soft-delete.md).
 
 ## Type Declarations
 
-Top-level `type` declarations describe `json<T>` values, not model attributes; they drive generated types and JSON validation, not physical columns. See [Typed JSON](./json.md).
+- Top-level `type` declarations describe `json<T>` values, not model attributes
+- They drive generated types and JSON validation, not physical columns.
+- See [Typed JSON](./json.md).
 
 ## Next Steps
 

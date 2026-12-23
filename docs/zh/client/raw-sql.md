@@ -4,7 +4,8 @@ description: 使用 $queryRaw 和 $executeRaw 执行参数化的原生 SQL。
 
 # 原生 SQL
 
-`$queryRaw` 和 `$executeRaw` 用于执行模型 API 无法表达的语句。参数使用标签模板或 `sql` 片段。
+- `$queryRaw` 和 `$executeRaw` 用于执行模型 API 无法表达的语句。
+- 参数使用标签模板或 `sql` 片段。
 
 ## 查询
 
@@ -15,11 +16,11 @@ const rows = await db.$queryRaw<{ id: unknown; email: string }[]>`
 `;
 ```
 
-泛型参数表示整个返回值的类型，通常是记录数组，不会校验或转换运行时结果。
+- 泛型参数表示整个返回值的类型，通常是记录数组，不会校验或转换运行时结果。
 
 ## 写入
 
-`$executeRaw` 返回受影响的行数：
+- `$executeRaw` 返回受影响的行数：
 
 ```ts
 const affected = await db.$executeRaw`
@@ -29,7 +30,8 @@ const affected = await db.$executeRaw`
 
 ## 组合片段
 
-使用 `sql` 构造可以嵌套的片段。参数位置会按当前数据库生成为 `?` 或 `$n`。
+- 使用 `sql` 构造可以嵌套的片段。
+- 参数位置会按当前数据库生成为 `?` 或 `$n`。
 
 ```ts
 import { sql } from "@ofis/tsorm";
@@ -40,7 +42,7 @@ const rows = await db.$queryRaw<{ id: unknown; email: string }[]>(sql`SELECT "id
 
 ## 事务
 
-事务回调中的 `tx` 提供相同的接口：
+- 事务回调中的 `tx` 提供相同的接口：
 
 ```ts
 await db.$transaction(async (tx) => {
@@ -50,9 +52,10 @@ await db.$transaction(async (tx) => {
 
 ## 注意事项
 
-::: danger 插值只能是值
-模板插值用于绑定数据值；表名和列名使用静态 SQL。
-:::
+- **危险：插值只能是值**
+
+- 模板插值用于绑定数据值
+- 表名和列名使用静态 SQL。
 
 - **标识符**：引号由调用方按数据库方言书写。PostgreSQL 使用双引号，MySQL 使用反引号。
 - **结果类型**：结果不经过模型解码，声明的类型也不做运行时校验；bigint 值由适配器规范化为字符串，`datetime`、JSON 等遵循适配器的解析设置。
