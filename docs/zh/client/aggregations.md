@@ -28,6 +28,19 @@ const totals = await db.post.aggregate({
 - `orderBy`、`skip` 和 `take` 先作用于输入记录，再计算聚合。
 - 至少需要选择一个聚合。
 
+## 单值聚合
+
+```ts
+const total = await db.post.sum("views", { where: { published: true } });
+```
+
+- `sum`、`avg`、`min`、`max` 接收一个数值字段，返回对应聚合操作的单个值；`db.post.sum("views")` 等价于 `aggregate({ _sum: { views: true } })` 后解包
+- 日期、字符串、布尔等非数值字段请改用 `aggregate({ _min: { 字段: true } })` 或 `aggregate({ _max: { 字段: true } })`——这些快捷方法只接受数值字段
+- 数据集为空时返回 `null`，而不是 `0`
+- 结果类型遵循与上表相同的规则：decimal 与 bigint 字段返回字符串，`avg` 对两者也返回字符串
+- `where` 和 `deleted` 与 `aggregate` 的过滤条件一致
+- 非空值统计仍用 `count({ where })` 或 `aggregate({ _count })`，不提供 `count(field)` 变体
+
 ## 数值结果类型
 
 | 字段类型        | `_sum`           | `_avg`           |

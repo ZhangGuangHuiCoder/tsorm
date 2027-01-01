@@ -1,6 +1,6 @@
 import type { DeletedMode } from "../query/predicates.js";
 import type { RawClient } from "./raw.js";
-import type { AggregateArgs, AggregateResult, GroupByArgs, GroupByResult } from "./analytics.js";
+import type { AggregateArgs, AggregateResult, GroupByArgs, GroupByResult, NumericFields } from "./analytics.js";
 import type { NumericUpdate } from "../query/predicates.js";
 import { internalModelTable, type Schema } from "../schema/model.js";
 import { fail, checkObject } from "../shared/index.js";
@@ -28,6 +28,8 @@ export type Spec = Record<
     virtualFields?: string;
     /** Client-wide omit defaults. */
     omitted?: Record<string, any>;
+    /** Internal carrier of `WithRecords` (the generator always writes `true`); hand-written `Spec` should omit it or write `true`. Whether rows carry methods at runtime is decided solely by the client-wide `records` option of `createClient`. */
+    records?: boolean;
     jsonFields?: string;
     create: Record<string, any>;
     update: Record<string, any>;
@@ -203,17 +205,38 @@ type Projection<S extends Spec, K extends keyof S, P> = {
 } & {
   [F in keyof P as boolean extends P[F] ? F : never]?: Value<S, K, F, P[F]>;
 };
+/**
+ * 查询与写操作返回行携带的操作方法：按产生该行的 delegate 与行主键定位执行。
+ * 嵌套行同样携带，方法按其所属表的主键定位。
+ * Methods carried by returned query and write rows: resolved against the delegate that produced
+ * the row and the row's primary key. Nested rows carry them too, keyed by their own table.
+ */
+export interface RowMethods<S extends Spec, K extends keyof S> {
+  /** 按主键更新并返回重读的整行。Updates by primary key and returns the re-read row. */
+  update(data: S[K]["update"]): Promise<Result<S, K, undefined, undefined>>;
+  /** 按主键删除；软删配置下为软删除。Deletes by primary key; soft-delete models soft-delete. */
+  delete(): Promise<void>;
+  /** 按主键物理删除。Physically deletes by primary key. */
+  forceDelete(): Promise<void>;
+  /** 按主键恢复软删除。Restores a soft-deleted row by primary key. */
+  restore(): Promise<void>;
+  /** 按主键重读并就地覆盖行字段，返回 `void`。Re-reads by primary key and overwrites the row in place, returning `void`. */
+  refresh(): Promise<void>;
+}
+/** 活动行方法；`createClient({ records: false })` 后由 `WithRecords` 置 false 并移除。Active-row methods; `WithRecords` drops them once `records` is false. */
+type RowMethodsOf<S extends Spec, K extends keyof S> = S[K]["records"] extends false ? {} : RowMethods<S, K>;
 export type Payload<S extends Spec, K extends keyof S, Q> = Q extends {
   select: infer P;
 }
-  ? Simplify<Projection<S, K, P>>
+  ? Simplify<Projection<S, K, P> & RowMethodsOf<S, K>>
   : Simplify<
       Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], Q extends { omit: infer O } ? O : undefined>> &
         (Q extends {
           include: infer P;
         }
           ? Projection<S, K, P>
-          : {})
+          : {}) &
+        RowMethodsOf<S, K>
     >;
 type QueryBase<S extends Spec, K extends keyof S> = Pick<Query<S, K>, "where" | "orderBy" | "skip" | "take" | "cursor" | "distinct" | "deleted">;
 export type OmitFields<S extends Spec, K extends keyof S> = Partial<Record<keyof S[K]["row"], boolean>>;
@@ -235,6 +258,15 @@ export type WithOmit<S extends Spec, O> = [keyof O] extends [never]
         omitted: MergeOmit<S[K]["omitted"], Uncapitalize<K & string> extends keyof O ? Extract<O[Uncapitalize<K & string>], Record<string, any>> : undefined>;
       };
     };
+/**
+ * `createClient({ records })` 的类型层开关：`false` 将各模型的 `records` 置为 false 以移除行方法；
+ * `true` 或省略时原样返回 S（生成的 Spec 默认带 `records: true`），不包一层映射以保持 `Client<Models>` 引用简洁。
+ * `$extend` 不改动该标志，因此扩展后的客户端自动沿用。
+ * The type-level switch of `createClient({ records })`: `false` sets each model's `records` flag to
+ * false so row methods are dropped; `true` or omitted returns `S` unchanged (generated specs already
+ * carry `records: true`), keeping the `Client<Models>` reference intact.
+ */
+export type WithRecords<S extends Spec, R> = [R] extends [false] ? { [K in keyof S]: { [F in keyof S[K]]: F extends "records" ? false : S[K][F] } } : S;
 /** The query's omit overrides the client-wide one field by field. */
 type MergeOmit<D, O> = [D] extends [Record<string, any>] ? ([O] extends [undefined] ? D : Omit<D, keyof O> & O) : O;
 /**
@@ -288,9 +320,9 @@ type ProjectionInput<S extends Spec, K extends keyof S, P, I, O = undefined> =
  */
 type Result<S extends Spec, K extends keyof S, P, I, O = undefined> = [P] extends [undefined]
   ? [I] extends [undefined]
-    ? Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], O>>>
-    : Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], O>> & Projection<S, K, I>>
-  : Simplify<Projection<S, K, P>>;
+    ? Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], O>> & RowMethodsOf<S, K>>
+    : Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], O>> & Projection<S, K, I> & RowMethodsOf<S, K>>
+  : Simplify<Projection<S, K, P> & RowMethodsOf<S, K>>;
 /**
  * `findMany`、`findFirst` 及其变体的参数。
  * Arguments of `findMany`, `findFirst` and their variants.
@@ -332,6 +364,21 @@ type UpdateManyAndReturnArgs<S extends Spec, K extends keyof S, P, I, O> = {
   where: Where<S, K>;
   data: S[K]["scalarUpdate"];
 } & ProjectionInput<S, K, P, I, O>;
+/**
+ * 单值聚合的结果类型，与 `aggregate` 的 `AggregateResult` 对齐：`sum` / `min` / `max`
+ * 沿用行字段类型（decimal 与 bigint 字段为字符串），`avg` 的 decimal 与 bigint 字段返回字符串；
+ * 空集为 `null`，不用 0 掩盖「没有数据」。
+ * Result type of the single-value aggregates, aligned with `aggregate`'s `AggregateResult`:
+ * `sum` / `min` / `max` follow the row field type (strings for decimal and bigint fields), and
+ * `avg` returns strings for decimal and bigint fields; an empty set gives `null`, never `0`.
+ */
+type AggregateValue<S extends Spec, K extends keyof S, F extends NumericFields<S, K>, Op extends "_sum" | "_avg" | "_min" | "_max"> = Op extends "_avg"
+  ? F extends Extract<S[K]["decimalFields"] | S[K]["bigintFields"], keyof S[K]["row"]>
+    ? string | null
+    : number | null
+  : S[K]["row"][F] | null;
+/** Filters shared by `exists` and the single-value aggregates. */
+type SimpleAggregateArgs<S extends Spec, K extends keyof S> = { where?: Where<S, K>; deleted?: DeletedMode };
 interface ModelClient<S extends Spec, K extends keyof S> {
   findMany<const P extends Select<S, K> | undefined = undefined, const I extends Include<S, K> | undefined = undefined, const O extends OmitFields<S, K> | undefined = undefined>(args?: FindArgs<S, K, P, I, O>): Promise<Result<S, K, P, I, O>[]>;
   findManyAndCount<const P extends Select<S, K> | undefined = undefined, const I extends Include<S, K> | undefined = undefined, const O extends OmitFields<S, K> | undefined = undefined>(
@@ -347,6 +394,13 @@ interface ModelClient<S extends Spec, K extends keyof S> {
   findFirstOrThrow<const P extends Select<S, K> | undefined = undefined, const I extends Include<S, K> | undefined = undefined, const O extends OmitFields<S, K> | undefined = undefined>(args?: FindArgs<S, K, P, I, O>): Promise<Result<S, K, P, I, O>>;
   aggregate<const A extends AggregateArgs<S, K>>(args: A & AggregateArgs<S, K>): Promise<AggregateResult<S[K]["row"], A, Extract<S[K]["decimalFields"] | S[K]["bigintFields"], keyof S[K]["row"]>>>;
   groupBy<const A extends GroupByArgs<S, K>>(args: A & GroupByArgs<S, K>): Promise<GroupByResult<S[K]["row"], A, Extract<S[K]["decimalFields"] | S[K]["bigintFields"], keyof S[K]["row"]>>[]>;
+  /** Whether at least one record matches; without `where` it tests that the table is not empty. */
+  exists(args?: SimpleAggregateArgs<S, K>): Promise<boolean>;
+  /** Single-value aggregates over numeric fields; an empty set gives `null`. */
+  sum<F extends NumericFields<S, K>>(field: F, args?: SimpleAggregateArgs<S, K>): Promise<AggregateValue<S, K, F, "_sum">>;
+  avg<F extends NumericFields<S, K>>(field: F, args?: SimpleAggregateArgs<S, K>): Promise<AggregateValue<S, K, F, "_avg">>;
+  min<F extends NumericFields<S, K>>(field: F, args?: SimpleAggregateArgs<S, K>): Promise<AggregateValue<S, K, F, "_min">>;
+  max<F extends NumericFields<S, K>>(field: F, args?: SimpleAggregateArgs<S, K>): Promise<AggregateValue<S, K, F, "_max">>;
   restore<const P extends Select<S, K> | undefined = undefined, const I extends Include<S, K> | undefined = undefined, const O extends OmitFields<S, K> | undefined = undefined>(args: UniqueArgs<S, K, P, I, O>): Promise<Result<S, K, P, I, O>>;
   restoreMany(args: { where: Where<S, K> }): Promise<{ count: number }>;
   forceDelete<const P extends Select<S, K> | undefined = undefined, const I extends Include<S, K> | undefined = undefined, const O extends OmitFields<S, K> | undefined = undefined>(args: UniqueArgs<S, K, P, I, O>): Promise<Result<S, K, P, I, O>>;
@@ -370,7 +424,7 @@ export type TxClient<S extends Spec> = RawClient & {
 };
 export type Client<S extends Spec> = TxClient<S> & {
   $transaction<T>(fn: (tx: TxClient<S>) => Promise<T>, options?: TransactionOptions): Promise<T>;
-  /** Extends a client with extra virtuals and omit layered on top of the current ones. The extended client shares the connection, transactions and close with the original. */
+  /** Extends a client with extra virtuals and omit layered on top of the current ones. The extended client shares the connection, transactions, and close with the original. */
   $extend<const V2 extends Virtuals<S> = {}, const O2 extends GlobalOmit<WithVirtuals<S, V2>> = {}>(options?: { virtuals?: V2 & Virtuals<S>; omit?: O2 }): Client<WithOmit<WithVirtuals<S, V2>, O2>>;
   $capabilities: Readonly<Capabilities>;
   $close(): Promise<void>;

@@ -74,6 +74,63 @@ eachDatabase("aggregations", (ctx) => {
     await expectOrmError(ctx.db.post.aggregate({} as any), "VALIDATION");
   });
 
+  // Single-value aggregates: sum / avg / min / max over numeric fields
+  test("sum, avg, min and max return single values", async () => {
+    expect(await ctx.db.post.sum("views")).toBe(100);
+    expect(await ctx.db.post.avg("views")).toBe(25);
+    expect(await ctx.db.post.min("views")).toBe(10);
+    expect(await ctx.db.post.max("views")).toBe(40);
+    expect(await ctx.db.post.sum("views", { where: { published: true } })).toBe(70);
+    expect(await ctx.db.post.avg("rating", { where: { published: true } })).toBe(3);
+  });
+
+  // Single-value aggregates return null on empty sets instead of 0
+  test("single-value aggregates return null on empty sets", async () => {
+    const where = { views: { gt: 1000 } };
+    expect(await ctx.db.post.sum("views", { where })).toBeNull();
+    expect(await ctx.db.post.avg("views", { where })).toBeNull();
+    expect(await ctx.db.post.min("views", { where })).toBeNull();
+    expect(await ctx.db.post.max("views", { where })).toBeNull();
+  });
+
+  // decimal and bigint fields return string aggregates, aligned with aggregate
+  test("sum, avg, min and max on decimal and bigint fields", async () => {
+    await ctx.db.product.createMany({
+      data: [
+        { sku: "quick-a", price: "10.50", stock: 5n },
+        { sku: "quick-b", price: "2.50", stock: 9007199254740995n },
+      ],
+    });
+    expect(await ctx.db.product.sum("price")).toBe("13.00");
+    // The exact decimal places of avg depend on the dialect; compare the value instead.
+    expect(Number(await ctx.db.product.avg("price"))).toBeCloseTo(6.5, 8);
+    expect(await ctx.db.product.min("price")).toBe("2.50");
+    expect(await ctx.db.product.max("price")).toBe("10.50");
+    expect(await ctx.db.product.sum("stock")).toBe("9007199254741000");
+    expect(await ctx.db.product.min("stock")).toBe("5");
+    expect(await ctx.db.product.max("stock")).toBe("9007199254740995");
+    expect(Number(await ctx.db.product.avg("stock"))).toBeCloseTo(4503599627370500, -3);
+  });
+
+  // Single-value aggregates follow the soft-delete visibility modes
+  test("single-value aggregates follow deleted modes", async () => {
+    const visible = await ctx.db.account.create({ data: { email: "agg-visible@x.com" } });
+    const hidden = await ctx.db.account.create({ data: { email: "agg-hidden@x.com" } });
+    await ctx.db.account.delete({ where: { id: hidden.id } });
+    const where = { id: { in: [visible.id, hidden.id] } };
+    expect(await ctx.db.account.sum("id", { where })).toBe(visible.id);
+    expect(await ctx.db.account.sum("id", { where, deleted: "only" })).toBe(hidden.id);
+    expect(await ctx.db.account.sum("id", { where, deleted: "include" })).toBe(visible.id + hidden.id);
+  });
+
+  // Field validation is delegated to aggregate
+  test("single-value aggregates validate fields", async () => {
+    await expectOrmError(ctx.db.post.sum("title" as any), "VALIDATION");
+    await expectOrmError(ctx.db.post.avg("title" as any), "VALIDATION");
+    await expectOrmError(ctx.db.post.min("nope" as any), "VALIDATION");
+    await expectOrmError(ctx.db.post.max("nope" as any), "VALIDATION");
+  });
+
   // groupBy with aggregates, having and ordering
   test("groupBy with aggregates, having and ordering", async () => {
     const groups = await ctx.db.post.groupBy({

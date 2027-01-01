@@ -6,7 +6,6 @@ description: "Extend clients with $extend: layer virtual fields and omit on top 
 
 - `$extend` layers `virtuals` and `omit` onto a new client without changing the original
 - Both share the adapter's connections.
-- Connection and runtime options stay on `createClient`.
 
 ## Extending
 

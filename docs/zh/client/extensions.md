@@ -5,7 +5,6 @@ description: 用 $extend 扩展客户端：在现有客户端之上叠加虚拟�
 # 扩展
 
 - `$extend` 合并 `virtuals` 与 `omit` 配置并返回新客户端，不修改原客户端，两者共享适配器连接。
-- 连接与运行时选项仍由 `createClient` 配置。
 
 ## 扩展客户端
 

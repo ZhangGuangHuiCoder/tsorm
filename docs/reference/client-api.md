@@ -9,34 +9,45 @@ description: All methods, parameters, and return values provided by the generate
 
 ## Client Methods
 
-| Member          | Return value               | Description                                                                                                                                                                                         |
-| --------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `$transaction`  | `Promise<callback result>` | Run a transaction, see [Transactions](../client/transactions.md)                                                                                                                                    |
-| `$queryRaw`     | `Promise<T>`               | Run a raw query, see [Raw SQL](../client/raw-sql.md)                                                                                                                                                |
-| `$executeRaw`   | `Promise<number>`          | Run a raw write, returns the affected row count                                                                                                                                                     |
-| `$clear`        | `Promise<{ count }>`       | Empty a whole table on purpose, see [Delete](../client/delete.md#clear-a-table)                                                                                                                     |
-| `$capabilities` | `Capabilities`             | Read-only property, the current adapter's capabilities                                                                                                                                              |
-| `$extend`       | A new client instance      | Extend the client with extra `virtuals` and `omit` layered on top of the current ones; the extended client shares the connection, transactions and close, see [Extensions](../client/extensions.md) |
-| `$close`        | `Promise<void>`            | Wait for in-flight requests, then close connections; a client that never connected closes without connecting                                                                                        |
+| Member          | Return value               | Description                                                                                                                                                                                                            |
+| --------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$transaction`  | `Promise<callback result>` | Run a transaction, see [Transactions](../client/transactions.md)                                                                                                                                                       |
+| `$queryRaw`     | `Promise<T>`               | Run a raw query, see [Raw SQL](../client/raw-sql.md)                                                                                                                                                                   |
+| `$executeRaw`   | `Promise<number>`          | Run a raw write, returns the affected row count                                                                                                                                                                        |
+| `$clear`        | `Promise<{ count }>`       | Empty a whole table on purpose, see [Delete](../client/delete.md#clear-a-table)                                                                                                                                        |
+| `$capabilities` | `Capabilities`             | Read-only property, the current adapter's capabilities                                                                                                                                                                 |
+| `$extend`       | A new client instance      | Extend the client with extra `virtuals` and `omit` layered on top of the current ones; the extended client shares the connection, transactions, and close with the original, see [Extensions](../client/extensions.md) |
+| `$close`        | `Promise<void>`            | Wait for in-flight requests, then close connections; a client that never connected closes without connecting                                                                                                           |
 
 - The `tx` of a transaction callback provides the model methods, `$clear`, `$queryRaw`, and `$executeRaw`.
+
+### `createClient` Options
+
+| Option        | Type      | Default  | Description                                                                                                |
+| ------------- | --------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `connection`  | `string`  | Required | Connection URL; the scheme picks the adapter, see [Database Adapters](../databases/adapters/overview.md)   |
+| `logger`      | `Logger`  | None     | Event logging callback, see [Event Logging](../client/logging.md)                                          |
+| `maxAffected` | `number`  | None     | Row limit for bulk writes, see [Write Safety](../client/overview.md#write-safety)                          |
+| `records`     | `boolean` | `true`   | Set `false` to omit active-row methods and shadow primary keys on returned rows, in both runtime and types |
 
 ## Read Methods
 
 - All model methods are asynchronous
 - Tables show results after `await`, with `T` depending on the projection (`select`, or `include` combined with `omit`).
 
-| Method              | Main parameters                                                                    | Return value                   |
-| ------------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
-| `findMany`          | `where`, `orderBy`, `skip`, `take`, `cursor`, `distinct`, `deleted`, projection    | `T[]`                          |
-| `findFirst`         | Same as `findMany`                                                                 | `T \| null`                    |
-| `findFirstOrThrow`  | Same as `findMany`                                                                 | `T`                            |
-| `findUnique`        | `where` (unique key), `deleted`, projection                                        | `T \| null`                    |
-| `findUniqueOrThrow` | `where` (unique key), `deleted`, projection                                        | `T`                            |
-| `findManyAndCount`  | Same as `findMany`                                                                 | `{ data: T[]; total: number }` |
-| `count`             | `where`, `distinct`, `deleted`                                                     | `number`                       |
-| `aggregate`         | `where`, `deleted`, `orderBy`, `skip`, `take`, aggregation options                 | Aggregation result             |
-| `groupBy`           | `by`, `where`, `deleted`, `having`, `orderBy`, `skip`, `take`, aggregation options | Array of group results         |
+| Method                     | Main parameters                                                                    | Return value                       |
+| -------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------- |
+| `findMany`                 | `where`, `orderBy`, `skip`, `take`, `cursor`, `distinct`, `deleted`, projection    | `T[]`                              |
+| `findFirst`                | Same as `findMany`                                                                 | `T \| null`                        |
+| `findFirstOrThrow`         | Same as `findMany`                                                                 | `T`                                |
+| `findUnique`               | `where` (unique key), `deleted`, projection                                        | `T \| null`                        |
+| `findUniqueOrThrow`        | `where` (unique key), `deleted`, projection                                        | `T`                                |
+| `findManyAndCount`         | Same as `findMany`                                                                 | `{ data: T[]; total: number }`     |
+| `count`                    | `where`, `distinct`, `deleted`                                                     | `number`                           |
+| `exists`                   | `where`, `deleted`                                                                 | `boolean`                          |
+| `aggregate`                | `where`, `deleted`, `orderBy`, `skip`, `take`, aggregation options                 | Aggregation result                 |
+| `groupBy`                  | `by`, `where`, `deleted`, `having`, `orderBy`, `skip`, `take`, aggregation options | Array of group results             |
+| `sum`, `avg`, `min`, `max` | Numeric field, `where`, `deleted`                                                  | Field's aggregate result or `null` |
 
 ## Write Methods
 
@@ -56,6 +67,22 @@ description: All methods, parameters, and return values provided by the generate
 - See [Create](../client/create.md#database-differences) and [Update](../client/update.md#database-differences).
 - Top-level bulk updates, deletes, and restores require a non-empty `where`
 - For `maxAffected` and whole-table deletion see [Write Safety](../client/overview.md#write-safety), and nested operations use the [parent relation scope](../client/relation-writes.md#scope).
+
+## Row Methods
+
+- Records returned by reads and writes carry five methods, each locating the record by its primary key; see [Active Rows](../client/queries.md#active-rows)
+- Nested records from `include` carry them too
+
+| Method            | Parameters | Return value                                        |
+| ----------------- | ---------- | --------------------------------------------------- |
+| `row.update`      | `data`     | The re-read record                                  |
+| `row.delete`      | —          | `Promise<void>` (soft delete on soft-delete models) |
+| `row.forceDelete` | —          | `Promise<void>` (physical delete)                   |
+| `row.restore`     | —          | `Promise<void>` (restores a soft-deleted record)    |
+| `row.refresh`     | —          | `Promise<void>`, re-reads into the record in place  |
+
+- Omitted by `createClient({ ..., records: false })` from both the runtime and the types
+- A record whose projection lacks the primary key (only possible with `distinct`) raises `RECORD_NO_PRIMARY_KEY`
 
 ## Soft Delete Methods
 
@@ -111,6 +138,8 @@ description: All methods, parameters, and return values provided by the generate
 | `type OmitFields`         | Per-model omit configuration                                                                                               |
 | `type GlobalOmit`         | Client-wide omit configuration                                                                                             |
 | `type WithOmit`           | Result type after applying omissions                                                                                       |
+| `type WithRecords`        | Spec type after applying the `createClient({ records })` switch (`records: false` disables active-row methods)             |
+| `type RowMethods`         | `update`, `delete`, `forceDelete`, `restore` and `refresh` methods carried by returned rows                                |
 | `type SortOrder`          | `asc`, `desc`, or `{ sort, nulls? }` to control NULL placement                                                             |
 | `type AggregateArgs`      | Arguments of `aggregate`                                                                                                   |
 | `type AggregateResult`    | Result of `aggregate`                                                                                                      |

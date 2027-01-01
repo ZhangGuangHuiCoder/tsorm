@@ -13,7 +13,7 @@
  */
 import * as core from "./core/client.js";
 import { adapterFor } from "./adapters/registry.js";
-import type { Client, Spec } from "./core/client-types.js";
+import type { Client, Spec, WithRecords } from "./core/client-types.js";
 import type { Schema } from "./schema/model.js";
 
 // ─── 运行时值：客户端构造、错误与哨兵 ──────────────────────────────────────
@@ -46,8 +46,8 @@ export type ClientOptions = Omit<core.ClientOptions, "adapter"> & {
  * This function is for generated-client assembly and other advanced use only. Regular users should
  * call the `createClient(options)` exported by their generated client instead.
  */
-export function internalCreateClient<S extends Spec = Spec>(schema: Schema, options: ClientOptions): Client<S> {
-  return core.createClient<S>(schema, { adapter: adapterFor(options.connection), logger: options.logger, maxAffected: options.maxAffected });
+export function internalCreateClient<S extends Spec = Spec, const R extends boolean = true>(schema: Schema, options: Omit<ClientOptions, "records"> & { records?: R }): Client<WithRecords<S, R>> {
+  return core.createClient<S, R>(schema, { adapter: adapterFor(options.connection), logger: options.logger, maxAffected: options.maxAffected, records: options.records });
 }
 
 // ─── 客户端与核心契约类型 ──────────────────────────────────────────────────
@@ -56,7 +56,7 @@ export type { Client, TxClient, Spec, Query, Payload, Where, OrderBy, JsonFilter
 export type { Capabilities, TransactionOptions, IsolationLevel } from "./core/adapter.js";
 export type { Logger, ClientEvent } from "./core/events.js";
 export type { FieldUpdate, DecimalUpdate, Invalid } from "./core/client-types.js";
-export type { OmitFields, GlobalOmit, WithOmit, SortOrder } from "./core/client-types.js";
+export type { OmitFields, GlobalOmit, WithOmit, WithRecords, RowMethods, SortOrder } from "./core/client-types.js";
 export type { DeletedMode } from "./query/predicates.js";
 
 // ─── 原生查询 ─────────────────────────────────────────────────────────────

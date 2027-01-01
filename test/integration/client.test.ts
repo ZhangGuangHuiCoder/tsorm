@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { OrmError, type ClientEvent } from "../../src/index.js";
 import { sandbox, targets, type Sandbox } from "../helpers/databases.js";
-import { createClient, eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
+import { createClient, eachDatabase, expectOrmError, makeUser, plain } from "../helpers/client.js";
 
 eachDatabase("client basics", (ctx) => {
   // $capabilities describes the current adapter's capabilities
@@ -129,7 +129,7 @@ for (const target of targets) {
         select: { label: true },
         orderBy: { email: "asc" },
       });
-      expect(selected).toEqual([{ label: "v@x.com" }, { label: "Named" }]);
+      expect(plain(selected)).toEqual([{ label: "v@x.com" }, { label: "Named" }]);
       const omitted = await db.user.findFirstOrThrow({ omit: { label: true } });
       expect(omitted).not.toHaveProperty("label");
       await db.$clear("user", { force: true });

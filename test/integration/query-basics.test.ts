@@ -1,6 +1,6 @@
 // Query shapes: projections, relation loading, counting, ordering, pagination, cursors, distinct and self-relations.
 import { beforeEach, expect, test } from "bun:test";
-import { eachDatabase, expectOrmError } from "../helpers/client.js";
+import { eachDatabase, expectOrmError, plain } from "../helpers/client.js";
 
 eachDatabase("queries", (ctx) => {
   let alice: { id: number };
@@ -37,7 +37,7 @@ eachDatabase("queries", (ctx) => {
   // select returns only chosen fields
   test("select returns only the chosen fields", async () => {
     const rows = await ctx.db.user.findMany({ select: { email: true }, orderBy: { id: "asc" } });
-    expect(rows).toEqual([{ email: "alice@x.com" }, { email: "bob@x.com" }, { email: "carol@x.com" }]);
+    expect(plain(rows)).toEqual([{ email: "alice@x.com" }, { email: "bob@x.com" }, { email: "carol@x.com" }]);
   });
 
   // select with nested relations, filters and pagination
@@ -55,7 +55,7 @@ eachDatabase("queries", (ctx) => {
         },
       },
     });
-    expect(row).toEqual({
+    expect(plain(row)).toEqual({
       name: "Alice",
       profile: { bio: "Alice bio" },
       posts: [{ title: "A3", tags: [] }],
@@ -96,7 +96,7 @@ eachDatabase("queries", (ctx) => {
     });
     expect(post).not.toHaveProperty("authorId");
     expect(post).not.toHaveProperty("createdAt");
-    expect(post.author).toEqual({ email: "alice@x.com" });
+    expect(plain(post.author)).toEqual({ email: "alice@x.com" });
   });
 
   // select cannot combine with include or omit
@@ -320,8 +320,30 @@ eachDatabase("queries", (ctx) => {
       take: 1,
       select: { title: true },
     });
-    expect(data).toEqual([{ title: "A2" }]);
+    expect(plain(data)).toEqual([{ title: "A2" }]);
     expect(total).toBe(3);
+  });
+
+  // exists: hit, miss, and table-not-empty without where
+  test("exists checks presence without counting", async () => {
+    expect(await ctx.db.post.exists({ where: { title: "A1" } })).toBe(true);
+    expect(await ctx.db.post.exists({ where: { title: "missing" } })).toBe(false);
+    expect(await ctx.db.post.exists({ where: { authorId: { in: [alice.id, bob.id] } } })).toBe(true);
+    expect(await ctx.db.user.exists()).toBe(true);
+    // One row is fetched with a parameterized LIMIT and primary-key projection; no full-table count runs.
+    expect(ctx.queries().some((sql) => /limit/i.test(sql))).toBe(true);
+    expect(ctx.queries().some((sql) => /count\(/i.test(sql))).toBe(false);
+    expect(await ctx.db.post.exists({ where: { title: "no such post" } })).toBe(false);
+  });
+
+  // exists follows the soft delete visibility modes
+  test("exists follows the soft delete modes", async () => {
+    const account = await ctx.db.account.create({ data: { email: "exists@x.com" } });
+    await ctx.db.account.delete({ where: { id: account.id } });
+    expect(await ctx.db.account.exists({ where: { id: account.id } })).toBe(false);
+    expect(await ctx.db.account.exists({ where: { id: account.id }, deleted: "only" })).toBe(true);
+    expect(await ctx.db.account.exists({ where: { id: account.id }, deleted: "include" })).toBe(true);
+    expect(await ctx.db.account.exists({ where: { email: "nobody@x.com" }, deleted: "only" })).toBe(false);
   });
 
   // To-one relations reject pagination options
@@ -340,7 +362,7 @@ eachDatabase("queries", (ctx) => {
       where: { id: bob.id },
       include: { followers: { select: { email: true } } },
     });
-    expect(bobRow.followers).toEqual([{ email: "alice@x.com" }]);
+    expect(plain(bobRow.followers)).toEqual([{ email: "alice@x.com" }]);
 
     const root = await ctx.db.category.create({
       data: { name: "root", children: { create: [{ name: "a" }, { name: "b" }] } },

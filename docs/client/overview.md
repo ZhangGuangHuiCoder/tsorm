@@ -26,11 +26,12 @@ try {
 
 ### Options
 
-| Option        | Type     | Default  | Description                                                                                                       |
-| ------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `connection`  | `string` | Required | Connection URL; the adapter is chosen from the scheme, see [Database Adapters](../databases/adapters/overview.md) |
-| `logger`      | `Logger` | None     | Event callback, see [Event Logging](./logging.md)                                                                 |
-| `maxAffected` | `number` | None     | Row limit for bulk writes, see [Write Safety](#write-safety)                                                      |
+| Option        | Type      | Default  | Description                                                                                                                    |
+| ------------- | --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `connection`  | `string`  | Required | Connection URL; the adapter is chosen from the scheme, see [Database Adapters](../databases/adapters/overview.md)              |
+| `logger`      | `Logger`  | None     | Event callback, see [Event Logging](./logging.md)                                                                              |
+| `maxAffected` | `number`  | None     | Row limit for bulk writes, see [Write Safety](#write-safety)                                                                   |
+| `records`     | `boolean` | `true`   | Set `false` to omit active-row methods (and shadow primary keys) on returned rows, see [Active Rows](./queries.md#active-rows) |
 
 - The adapter connects on the first database operation, where connection errors surface
 - `$close()` on an unused client returns without connecting.

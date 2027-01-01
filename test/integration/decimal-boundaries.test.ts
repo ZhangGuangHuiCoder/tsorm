@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { createClient } from "../../src/core/client.js";
 import { parseSchema } from "../../src/schema/index.js";
-import { eachDatabase } from "../helpers/client.js";
+import { eachDatabase, plain } from "../helpers/client.js";
 import { sandbox } from "../helpers/databases.js";
 
 eachDatabase("decimal boundaries", (ctx) => {
@@ -97,7 +97,7 @@ eachDatabase("decimal boundaries", (ctx) => {
       orderBy: { sku: "asc" },
       select: { price: true },
     });
-    expect(rows).toEqual([{ price: "1.20" }, { price: "2.00" }]);
+    expect(plain(rows)).toEqual([{ price: "1.20" }, { price: "2.00" }]);
   });
 
   test("bigint sums cross the safe integer boundary without losing digits", async () => {

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test } from "bun:test";
 import { DbNull, JsonNull, OrmError, sql } from "../../src/index.js";
+import { compileRaw } from "../../src/core/raw.js";
 import { quoteIdentifier } from "../../src/shared/index.js";
 import { quoteMysqlIdentifier } from "../../src/adapters/mysql/driver.js";
 import { columnChanges, structuralIndexKey } from "../../src/migrations/provider.js";
@@ -31,11 +32,65 @@ describe("sql fragments", () => {
     expect(Object.isFrozen(query)).toBeTrue();
   });
 
-  // sql can only be used as a tagged template
-  test("must be used as a tagged template", () => {
+  // sql accepts tagged templates, string identifiers, and row objects; anything else fails.
+  test("rejects non-string, non-object, non-template input", () => {
     validation(() => {
-      return (sql as any)("SELECT 1");
+      return (sql as any)(123);
     });
+    validation(() => {
+      return (sql as any)(null);
+    });
+  });
+
+  // sql("name") produces an unquoted identifier sentinel (quoted later by the dialect).
+  test('sql("name") produces an identifier sentinel', () => {
+    const query = sql("app_User");
+    expect(query.strings).toEqual(["\x00ID:app_User\x00"]);
+    expect(query.values).toEqual([]);
+  });
+
+  // sql({...}) expands into a row-value fragment with bound parameters.
+  test("sql({...}) expands into a row-value fragment", () => {
+    const query = sql({ a: 1, b: "x" });
+    expect(query.strings).toEqual(["(\x00ID:a\x00,\x00ID:b\x00) VALUES (", ",", ")"]);
+    expect(query.values).toEqual([1, "x"]);
+  });
+
+  // Row-value fragments interleave identifiers and parameters across one or many rows.
+  test("row-value fragments keep multi-row and column-picked order", () => {
+    const many = sql([
+      { a: 1, b: "x" },
+      { a: 2, b: "y" },
+    ]);
+    expect(many.strings).toEqual(["(\x00ID:a\x00,\x00ID:b\x00) VALUES (", ",", "), (", ",", ")"]);
+    expect(many.values).toEqual([1, "x", 2, "y"]);
+    const picked = sql({ a: 1, b: "x" }, "b");
+    expect(picked.strings).toEqual(["(\x00ID:b\x00) VALUES (", ")"]);
+    expect(picked.values).toEqual(["x"]);
+  });
+
+  // Dotted identifiers quote each segment separately; empty names and row lists are rejected.
+  test("dotted identifiers and empty inputs", () => {
+    const query = sql("public.app_User");
+    expect(query.strings).toEqual(["\x00ID:public\x00.\x00ID:app_User\x00"]);
+    expect(query.values).toEqual([]);
+    validation(() => {
+      return sql("");
+    });
+    validation(() => {
+      return sql([]);
+    });
+  });
+
+  // compileRaw expands identifier sentinels with the dialect's quoting and keeps parameter order.
+  test("compileRaw expands identifiers and placeholders per dialect", () => {
+    const query = sql`INSERT INTO ${sql("app_User")} ${sql({ email: "a@x.com", age: 18 })} WHERE age > ${10}`;
+    const pg = compileRaw({ dialect: { quote: (name: string) => `"${name}"`, parameter: (i: number) => `$${i}` } } as any, query);
+    expect(pg.text).toBe('INSERT INTO "app_User" ("email","age") VALUES ($1,$2) WHERE age > $3');
+    expect(pg.values).toEqual(["a@x.com", 18, 10]);
+    const mysql = compileRaw({ dialect: { quote: (name: string) => `\`${name}\``, parameter: () => "?" } } as any, query);
+    expect(mysql.text).toBe("INSERT INTO `app_User` (`email`,`age`) VALUES (?,?) WHERE age > ?");
+    expect(mysql.values).toEqual(["a@x.com", 18, 10]);
   });
 });
 

@@ -6,20 +6,23 @@ import { analytics } from "./analytics.js";
 import { observeAdapter } from "./events.js";
 import type { Logger } from "./events.js";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { internalModelKey, internalModelTable, type Schema } from "../schema/model.js";
-import type { Spec, Client } from "./client-types.js";
+import { internalModelKey, internalModelTable, internalPrimaryKey, type Schema } from "../schema/model.js";
+import type { Spec, Client, WithRecords } from "./client-types.js";
 import type { Adapter, RuntimeAdapter, Session, TransactionOptions } from "./adapter.js";
 import { Engine } from "./engine.js";
 import { OrmError, fail, guardMassWrite, checkObject, checkOptions, requireWhere } from "../shared/index.js";
 /**
- * 虚拟字段与全局 omit 通过 `$extend` 添加，使 `createClient` 只负责连接。
- * Virtual fields and global omit are added through `$extend`, keeping `createClient` connection-only.
+ * 虚拟字段与全局 omit 通过 `$extend` 添加，使 `createClient` 只负责连接与实例级选项。
+ * Virtual fields and global omit are added through `$extend`, keeping `createClient` focused on
+ * connection and instance-level settings.
  */
 export interface ClientOptions {
   adapter: Adapter;
   logger?: Logger;
   /** Abort a bulk write that matches more rows than this; full-table work uses `$clear`. */
   maxAffected?: number;
+  /** Default true: returned rows carry the active-row methods. Pass false to omit both methods and shadow primary keys. */
+  records?: boolean;
 }
 async function acquireTransaction(adapter: RuntimeAdapter, maxWait?: number): Promise<Session> {
   if (maxWait === undefined) {
@@ -54,7 +57,7 @@ async function acquireTransaction(adapter: RuntimeAdapter, maxWait?: number): Pr
  * 同步创建客户端；适配器在首次数据库操作时连接。
  * Creates a client synchronously; the adapter connects on the first database operation.
  */
-export function createClient<S extends Spec = Spec>(schema: Schema, options: ClientOptions): Client<S> {
+export function createClient<S extends Spec = Spec, const R extends boolean = true>(schema: Schema, options: Omit<ClientOptions, "records"> & { records?: R }): Client<WithRecords<S, R>> {
   if (!options?.adapter) {
     fail("An adapter is required");
   }
@@ -62,9 +65,12 @@ export function createClient<S extends Spec = Spec>(schema: Schema, options: Cli
   if (maxAffected !== undefined && (!Number.isSafeInteger(maxAffected) || maxAffected <= 0)) {
     fail("maxAffected requires a positive integer");
   }
+  if (options.records !== undefined && typeof options.records !== "boolean") {
+    fail("records requires boolean");
+  }
   // The connection opens on first use; client creation only validates options.
   const runtime = observeAdapter(options.adapter, options.logger);
-  return makeClient<S>(schema, runtime, undefined, maxAffected);
+  return makeClient<S>(schema, runtime, undefined, maxAffected, options.records) as Client<WithRecords<S, R>>;
 }
 function withOmit(schema: Schema, omit: unknown): Schema {
   if (omit === undefined) {
@@ -106,7 +112,7 @@ interface Lifecycle {
   closed: boolean;
   closing?: Promise<void>;
 }
-function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, life: Lifecycle = { context: new AsyncLocalStorage(), running: new Set(), closed: false }, maxAffected?: number): Client<S> {
+function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, life: Lifecycle = { context: new AsyncLocalStorage(), running: new Set(), closed: false }, maxAffected?: number, records = true): Client<S> {
   const { context, running } = life;
   const isolation = (options: TransactionOptions = {}) => {
     for (const k of Object.keys(options)) {
@@ -169,6 +175,10 @@ function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, lif
   }
   const make = (scope?: Scope) => {
     const client: any = Object.create(null);
+    // Active-row prototypes, filled in after the model delegates below: engines read them at
+    // construction time, which always happens after `make` has returned. Null-prototype map so
+    // a table named `__proto__` never hits a prototype setter.
+    const rowProtos: Record<string, object | undefined> = Object.create(null);
     const exec = (fn: (e: Engine) => Promise<any>, mode: boolean | "snapshot" = false): Promise<any> => {
       const current = scope ?? context.getStore();
       if (current) {
@@ -176,7 +186,7 @@ function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, lif
           return Promise.reject(new OrmError("TRANSACTION_ISOLATION", "findManyAndCount requires repeatable read or serializable"));
         }
         return enqueue(current, () => {
-          return fn(new Engine(schema, adapter, current.session));
+          return fn(new Engine(schema, adapter, current.session, rowProtos));
         });
       }
       return tracked(async () => {
@@ -196,7 +206,7 @@ function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, lif
             );
             begun = true;
           }
-          const result = await fn(new Engine(schema, adapter, session));
+          const result = await fn(new Engine(schema, adapter, session, rowProtos));
           if (begun) {
             await session.commit();
             begun = false;
@@ -246,6 +256,14 @@ function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, lif
         }
         return row;
       };
+      /** Unwrap a single key from `aggregate`'s result for the `sum`/`avg`/`min`/`max` shortcuts. */
+      const scalarAggregate =
+        (op: "_sum" | "_avg" | "_min" | "_max") =>
+        (field: any, a: any = {}) => {
+          return exec(async (e) => {
+            return (await analytics(e, t, { ...a, [op]: { [field]: true } }))[op][field];
+          });
+        };
       /** `forceDeleteMany` removes rows physically, soft-deleted ones included. */
       const deleteMany = (operation: "deleteMany" | "forceDeleteMany", a: any) => {
         return exec(async (e) => {
@@ -302,6 +320,25 @@ function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, lif
             return e.count(t, a);
           });
         },
+        exists: (a: any = {}) => {
+          return exec(async (e) => {
+            // Fetch one row and select the primary key only: the hit itself is the answer, no count.
+            const rows = await e.find(t, {
+              ...a,
+              take: 1,
+              select: Object.fromEntries(
+                internalPrimaryKey(t).map((key) => {
+                  return [key, true];
+                }),
+              ),
+            });
+            return rows.length > 0;
+          });
+        },
+        sum: scalarAggregate("_sum"),
+        avg: scalarAggregate("_avg"),
+        min: scalarAggregate("_min"),
+        max: scalarAggregate("_max"),
         restore: (a: any) => {
           return exec(async (e) => {
             if (!t.softDelete) {
@@ -408,6 +445,55 @@ function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, lif
           return deleteMany("deleteMany", a);
         },
       };
+    }
+    // Active rows: one shared prototype per table, built once per client. The methods close over
+    // the delegate that produced the row, so a row born in a transaction stays bound to it
+    // (raising TRANSACTION_CLOSED outside) and an outer row called inside a transaction joins it.
+    if (records) {
+      for (const t of Object.values(schema.tables)) {
+        const delegate = client[internalModelKey(t)];
+        const proto: Record<string, any> = {};
+        const keys = internalPrimaryKey(t);
+        // Rows whose projection lacks the primary key (distinct only) cannot locate themselves.
+        const whereOf = (row: any) => {
+          for (const key of keys) {
+            if (row[key] === undefined) {
+              throw new OrmError("RECORD_NO_PRIMARY_KEY", `${t.name} row methods need the primary key, which this projection does not include`);
+            }
+          }
+          return keyOf(t, row);
+        };
+        const methods = {
+          /** Updates by primary key and returns the re-read row. */
+          async update(this: any, data: any) {
+            return delegate.update({ where: whereOf(this), data });
+          },
+          async delete(this: any) {
+            await delegate.delete({ where: whereOf(this) });
+          },
+          async forceDelete(this: any) {
+            await delegate.forceDelete({ where: whereOf(this) });
+          },
+          async restore(this: any) {
+            await delegate.restore({ where: whereOf(this) });
+          },
+          /** Re-reads the row by primary key and overwrites the row's own fields in place. */
+          async refresh(this: any) {
+            const fresh = await delegate.findUniqueOrThrow({ where: whereOf(this) });
+            for (const key of Object.keys(this)) {
+              if (!Object.hasOwn(fresh, key)) {
+                delete this[key];
+              }
+            }
+            Object.assign(this, fresh);
+          },
+        };
+        // Non-enumerable descriptors: `for (const k in row)` sees data fields only, just like JSON/spread.
+        for (const [name, value] of Object.entries(methods)) {
+          Object.defineProperty(proto, name, { value, writable: true, configurable: true, enumerable: false });
+        }
+        rowProtos[t.name] = proto;
+      }
     }
     /** Explicit full-table write. Bulk methods reject an empty `where`, so clearing a table goes through here; the call itself is the confirmation, so `maxAffected` does not apply. */
     client.$clear = (model: any, options: any = {}) => {
@@ -560,7 +646,7 @@ function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, lif
     });
   };
   client.$extend = (options: { virtuals?: unknown; omit?: unknown } = {}) => {
-    return makeClient(withOmit(withVirtuals(schema, options.virtuals), options.omit), adapter, life, maxAffected);
+    return makeClient(withOmit(withVirtuals(schema, options.virtuals), options.omit), adapter, life, maxAffected, records);
   };
   client.$close = async () => {
     if (context.getStore()) {

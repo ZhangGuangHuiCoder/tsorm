@@ -65,6 +65,20 @@ try {
   console.log("update", await db.post.update({ where: { id: draft.id }, data: { published: { set: true }, views: { increment: 1 } } }));
   console.log("upsert", await db.user.upsert({ where: { email: user.email }, create: { email: user.email }, update: { name: { set: "Upserted" } }, select: { email: true, name: true } }));
 
+  section("活动行");
+  // 返回行自带 update / delete / forceDelete / restore / refresh，按主键定位。
+  const active = await db.post.findUniqueOrThrow({ where: { id: draft.id } });
+  console.log("row.update", await active.update({ views: { increment: 2 } }));
+  await db.post.update({ where: { id: draft.id }, data: { views: { set: 9 } } });
+  await active.refresh();
+  console.log("row.refresh", active.views);
+  // 投影未选主键时，仍通过不可见的影子主键定位。
+  const projection = await db.post.findFirstOrThrow({ where: { id: draft.id }, select: { title: true } });
+  console.log("projection row.update", await projection.update({ title: "Active Title" }));
+  // include 的嵌套行同样携带方法，按自身表的主键定位。
+  const withAuthor = await db.post.findFirstOrThrow({ where: { id: draft.id }, include: { author: true } });
+  console.log("nested row.update", await withAuthor.author.update({ role: "member" }));
+
   section("事务提交与回滚");
   await db.$transaction(
     async (tx) => {
@@ -123,9 +137,11 @@ try {
   });
   await db.accountEntry.deleteMany({ where: { accountId: account.id } });
   console.log("hidden entries", await db.account.findUnique({ where: { id: account.id }, include: { entries: true } }));
-  await db.account.delete({ where: { id: account.id } });
+  // 软删模型上的活动行方法遵循同样的可见性语义：delete() 软删、restore() 恢复。
+  await account.delete();
   console.log("deleted account", await db.account.findMany({ where: { id: account.id }, deleted: "only" }));
-  console.log("restored account", await db.account.restore({ where: { id: account.id } }));
+  await account.restore();
+  console.log("restored account", await db.account.findUnique({ where: { id: account.id } }));
 
   section("删除与外键级联");
   await db.post.delete({ where: { id: draft.id } });

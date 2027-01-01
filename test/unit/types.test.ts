@@ -92,21 +92,27 @@ describe("type display", () => {
   });
 
   // Fields are ordered by model declaration order, relation fields come after scalar fields
+  // Rows also carry the active-row methods; a row's own `update` return is self-referential and
+  // collapses to `Promise<any>` on hover (the actual return stays fully typed).
   test("fields keep schema order", () => {
-    expect(get("results.plain")).toBe('{ id: number; email: string; name: string | null; role: "admin" | "member"; age: number | null; createdAt: Date; updatedAt: Date; }');
+    expect(get("results.plain")).toBe(
+      '{ id: number; email: string; name: string | null; role: "admin" | "member"; age: number | null; createdAt: Date; updatedAt: Date; update: (data: UserUpdate) => Promise<any>; delete: () => Promise<void>; forceDelete: () => Promise<void>; restore: () => Promise<void>; refresh: () => Promise<void>; }',
+    );
     expect(get("results.omitted")).toStartWith("{ id: number; title: string; published: boolean; views: number;");
   });
 
   // Nested include relations are also expanded, field types remain correct
   test("nested relations are expanded with their field types", () => {
     const created = get("results.created");
-    expect(created).toContain("profile: { id: number; bio: string; userId: number; } | null");
-    expect(created).toContain("tags: { id: number; name: string; }[]");
+    expect(created).toContain(
+      "profile: { id: number; bio: string; userId: number; update: (data: ProfileUpdate) => Promise<any>; delete: () => Promise<void>; forceDelete: () => Promise<void>; restore: () => Promise<void>; refresh: () => Promise<void>; } | null",
+    );
+    expect(created).toContain("tags: { id: number; name: string; update: (data: TagUpdate) => Promise<any>; delete: () => Promise<void>; forceDelete: () => Promise<void>; restore: () => Promise<void>; refresh: () => Promise<void>; }[]");
   });
 
   // select and aggregate results only contain selected fields
   test("select and aggregates show exactly the chosen fields", () => {
-    expect(get("results.selected")).toStartWith("{ email: string; posts: { title: string; }[]; _count: {");
+    expect(get("results.selected")).toStartWith("{ email: string; posts: { title: string; update: (data: PostUpdate) => Promise<");
     expect(get("results.agg")).toBe("{ _count: number; _sum: { views: number | null; }; _avg: { views: number | null; }; }");
     expect(get("results.groups")).toBe("{ authorId: number; _count: { _all: number; }; _max: { views: number | null; }; }[]");
   });

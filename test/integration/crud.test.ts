@@ -1,6 +1,6 @@
 // Basic CRUD: defaults, unique lookups, atomic updates, upsert, bulk writes, scalar types and constraint errors.
 import { expect, test } from "bun:test";
-import { eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
+import { eachDatabase, expectOrmError, makeUser, plain } from "../helpers/client.js";
 
 eachDatabase("crud", (ctx) => {
   // Applies defaults on create and returns the actual written row
@@ -38,7 +38,7 @@ eachDatabase("crud", (ctx) => {
       data: { email: "sel@example.com", name: "Sel" },
       select: { email: true },
     });
-    expect(selected).toEqual({ email: "sel@example.com" });
+    expect(plain(selected)).toEqual({ email: "sel@example.com" });
 
     const omitted = await ctx.db.user.create({
       data: { email: "omit@example.com" },
@@ -119,7 +119,7 @@ eachDatabase("crud", (ctx) => {
   test("delete returns the deleted row", async () => {
     const user = await makeUser(ctx.db, { name: "gone" });
     const deleted = await ctx.db.user.delete({ where: { id: user.id }, select: { name: true } });
-    expect(deleted).toEqual({ name: "gone" });
+    expect(plain(deleted)).toEqual({ name: "gone" });
     expect(await ctx.db.user.count()).toBe(0);
   });
 
@@ -130,11 +130,11 @@ eachDatabase("crud", (ctx) => {
     const step = (data: any) => {
       return ctx.db.post.update({ where: { id: post.id }, data, select: { views: true } });
     };
-    expect(await step({ views: { increment: 5 } })).toEqual({ views: 15 });
-    expect(await step({ views: { decrement: 3 } })).toEqual({ views: 12 });
-    expect(await step({ views: { multiply: 2 } })).toEqual({ views: 24 });
-    expect(await step({ views: { divide: 5 } })).toEqual({ views: 4 });
-    expect(await step({ views: { set: 1 } })).toEqual({ views: 1 });
+    expect(plain(await step({ views: { increment: 5 } }))).toEqual({ views: 15 });
+    expect(plain(await step({ views: { decrement: 3 } }))).toEqual({ views: 12 });
+    expect(plain(await step({ views: { multiply: 2 } }))).toEqual({ views: 24 });
+    expect(plain(await step({ views: { divide: 5 } }))).toEqual({ views: 4 });
+    expect(plain(await step({ views: { set: 1 } }))).toEqual({ views: 1 });
   });
 
   // Integer division truncates toward zero and rejects zero divisors

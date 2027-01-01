@@ -15,6 +15,7 @@ description: Read records with filters, projections, relation loading, ordering,
 | `findUniqueOrThrow` | Raises `NOT_FOUND` | Same, return type excludes `null`      |
 | `findManyAndCount`  | `data` is `[]`     | Return the list and the total together |
 | `count`             | Returns `0`        | Count matching records                 |
+| `exists`            | Returns `false`    | Check whether any record matches       |
 
 ```ts
 const posts = await db.post.findMany({
@@ -28,6 +29,48 @@ const total = await db.post.count({ where: { published: true } });
 ```
 
 - `findUnique` needs a complete unique key: the full primary key (all `@@id` fields), an `@unique` field, or all fields of an `@@unique`.
+
+## Active Rows
+
+- Returned records carry operation methods on their prototype: `update`, `delete`, `forceDelete`, `restore`, and `refresh`
+- All of them locate the record by its primary key (composite `@@id` keys included); the soft-delete semantics match the corresponding model method
+- `update(data)` writes by primary key and returns the re-read record; `refresh()` re-reads it and overwrites the record's own fields in place, returning `void` — `refresh()` overwrites with the latest scalar row, so relation fields loaded via `include` and `_count` are removed; re-query if you need them
+- Nested records from `include` carry them too, located by their own model's key
+
+```ts
+const user = await db.user.findFirst({ where: { email: "alice@example.com" } });
+await user.update({ name: "Alice" }); // returns the re-read record
+await user.delete(); // soft-deletes on soft-delete models
+
+const post = await db.post.findFirst({ include: { author: true } });
+await post.author.update({ name: "Bob" });
+```
+
+- Methods read the record's fields from `this` but live on the prototype: equality checks, `JSON.stringify`, spreads, and `Object.keys` stay data-only
+- A projection that leaves out the primary key still works: the underlying query already fetches the primary key columns (no SQL compiler change), and materialization reattaches the fetched values onto the row as non-enumerable own properties, invisible to the type and to the tools above
+- `distinct` queries skip the reattachment — a record whose projection lacks the primary key raises `RECORD_NO_PRIMARY_KEY` when a method is called (its only fallback path)
+- Methods capture the client that produced the record: one born inside `$transaction` raises `TRANSACTION_CLOSED` when called after it ends, and an outer record called inside a transaction joins it automatically
+- On by default; pass `records: false` to `createClient` to leave the methods off the runtime and the types, with no shadow primary keys attached:
+
+```ts
+const plainDb = createClient({ connection: "mysql://root@127.0.0.1:3306/demo", records: false });
+```
+
+Notes and limitations:
+
+- **Literal `records: false` for type-level removal.** Removing the row methods from the static types requires passing the literal `records: false` (or `as const`). If you pass a runtime-evaluated `boolean` variable (such as `const flag: boolean = ...` or parameter pass-through `{ records: flag }`), the static types still keep the methods while runtime turns them off according to the value — a TypeScript static-typing limitation. Prefer a literal
+- **Same-name fields shadow the methods.** A model field named `update`, `delete`, `forceDelete`, `restore`, or `refresh` is an own property and wins over the prototype method. The parser does not reject such names (to keep existing schemas working); avoid them on models if you rely on row methods
+- **Breaking note for TypeScript tests:** `expect(row).toEqual({ ... })` with a row-object literal no longer type-checks, because the literal is missing the methods. Runtime comparison still ignores prototype methods, so either compare the plain data shape (a type-level `Omit` of the method names, or a small helper that returns the data fields) or use an asymmetric matcher:
+
+```ts
+// Drop the method names from the type (they are prototype properties at runtime):
+type Data = Omit<typeof row, "update" | "delete" | "forceDelete" | "restore" | "refresh">;
+expect(row as Data).toEqual({ id: 1, email: "alice@example.com", name: "Alice" });
+// Or match a subset of fields without naming the data type:
+expect(row).toEqual(expect.objectContaining({ email: "alice@example.com" }));
+```
+
+- **Shadow keys stay non-enumerable after `refresh()`.** When a projection lacked the primary key, refreshing expands the row with the remaining fields but keeps the primary key non-enumerable — `Object.keys`, spreads, and `JSON.stringify` still leave it out, by design
 
 ## Filters
 
@@ -248,6 +291,19 @@ const { data, total } = await db.account.findManyAndCount({
 - `cursor`, `skip`, `take`, and projections do not affect it.
 - Standalone calls open a `repeatable read` read-only snapshot transaction and reuse an existing one, but raise `TRANSACTION_ISOLATION` at `read committed`, since the two reads could diverge.
 - See [Transactions](./transactions.md#isolation-levels).
+
+## Existence
+
+```ts
+if (await db.user.exists({ where: { email: "alice@example.com" } })) {
+  // ...
+}
+```
+
+- Equivalent to fetching one row with `LIMIT 1` and a primary-key projection; no full-table count runs
+- Without `where` it checks that the table is not empty
+- `deleted` follows the same soft-delete visibility as `findMany`
+- No match returns `false`; query errors surface through the regular error channel
 
 ## Next Steps
 

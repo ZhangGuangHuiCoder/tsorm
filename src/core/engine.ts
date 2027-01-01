@@ -13,6 +13,8 @@ export class Engine extends StatementCompiler {
     schema: Schema,
     adapter: RuntimeAdapter,
     readonly session: Session,
+    /** Per-table row prototype from the client's record methods; absent when records are disabled. */
+    readonly rowPrototypes?: Record<string, object | undefined>,
   ) {
     super(schema, adapter);
   }
@@ -212,21 +214,42 @@ export class Engine extends StatementCompiler {
   async project(t: Table, rows: any[], args: any): Promise<any[]> {
     const d = this.adapter.dialect;
     const omit = internalOmitted(t, args);
+    // Active rows: every projected row shares the table's method prototype. The underlying query
+    // already selects the primary key columns (existing compiler behavior — the SQL compiler is
+    // unchanged), so rows whose own projection lacks them get the fetched values reattached here
+    // as non-enumerable own properties — invisible to equals, JSON, spreads and Object.keys.
+    // Distinct queries skip the shadow: deduplication has already happened, and a projection
+    // without the key leaves the row methods to raise RECORD_NO_PRIMARY_KEY.
+    const proto = this.rowPrototypes?.[t.name];
+    const keys = proto && args.distinct === undefined ? internalPrimaryKey(t) : [];
     // Precompute the shared selected keys once; use one shallow copy per row without entries/filter/map intermediates.
     const selectedKeys = args.select ? Object.keys(args.select).filter((k) => args.select[k] && t.columns[k]) : undefined;
     const output = rows.map((row) => {
+      let projected: Record<string, any>;
       if (selectedKeys) {
-        const projected: Record<string, any> = {};
+        projected = {};
         for (const key of selectedKeys) {
           projected[key] = row[key];
         }
-        return projected;
+      } else {
+        projected = Object.fromEntries(
+          Object.entries(row).filter(([key]) => {
+            return key !== "__orm_distinct_rank" && !omit?.[key];
+          }),
+        );
       }
-      return Object.fromEntries(
-        Object.entries(row).filter(([key]) => {
-          return key !== "__orm_distinct_rank" && !omit?.[key];
-        }),
-      );
+      if (proto) {
+        for (const key of keys) {
+          if (!Object.hasOwn(projected, key)) {
+            const value = row[key];
+            if (value !== undefined) {
+              Object.defineProperty(projected, key, { value, writable: true, enumerable: false, configurable: true });
+            }
+          }
+        }
+        Object.setPrototypeOf(projected, proto);
+      }
+      return projected;
     });
     for (const [name, option] of Object.entries(args.select ?? args.include ?? {})) {
       if (name === "_count") {

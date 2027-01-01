@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { createClient } from "../../src/core/client.js";
 import { parseSchema } from "../../src/schema/index.js";
-import { eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
+import { eachDatabase, expectOrmError, makeUser, plain } from "../helpers/client.js";
 import { sandbox } from "../helpers/databases.js";
 
 eachDatabase("datetime boundaries", (ctx) => {
@@ -46,7 +46,7 @@ eachDatabase("datetime boundaries", (ctx) => {
       orderBy: { createdAt: "asc" },
       select: { title: true, createdAt: true },
     });
-    expect(rows).toEqual([
+    expect(plain(rows)).toEqual([
       { title: "leap", createdAt: leap },
       { title: "high", createdAt: range.high },
     ]);

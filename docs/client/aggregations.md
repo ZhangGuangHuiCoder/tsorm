@@ -28,6 +28,19 @@ const totals = await db.post.aggregate({
 - `orderBy`, `skip`, and `take` apply to the input records before aggregation.
 - At least one aggregation must be selected.
 
+## Single-value Aggregates
+
+```ts
+const total = await db.post.sum("views", { where: { published: true } });
+```
+
+- `sum`, `avg`, `min`, and `max` take a numeric field and return the single value of the matching `aggregate` operation; `db.post.sum("views")` equals unwrapping `aggregate({ _sum: { views: true } })`
+- For non-numeric fields such as dates, strings, or booleans, use `aggregate({ _min: { field: true } })` or `aggregate({ _max: { field: true } })` instead — these shortcuts accept numeric fields only
+- An empty dataset returns `null`, not `0`
+- Result types follow the same rules as the table above: decimal and bigint fields return strings, and `avg` returns a string for both
+- `where` and `deleted` accept the same filters as `aggregate`
+- Counting non-null values stays with `count({ where })` or `aggregate({ _count })`; there is no `count(field)` variant
+
 ## Numeric Result Types
 
 | Field type      | `_sum`           | `_avg`           |

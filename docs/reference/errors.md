@@ -20,13 +20,14 @@ description: Error codes and meanings of OrmError, MigrationError, and SchemaErr
 
 ### Input and Queries
 
-| Error code               | Description                                                                                         |
-| ------------------------ | --------------------------------------------------------------------------------------------------- |
-| `VALIDATION`             | Input does not match the model or API rules                                                         |
-| `NOT_FOUND`              | An `OrThrow` query, `update`, `delete`, or relation target found no record                          |
-| `NUMERIC_OVERFLOW`       | An `int` or count exceeds the safe-integer range, or a numeric result is non-finite                 |
-| `INVALID_DATABASE_VALUE` | A value in the database does not match the model declaration, for example a JSON structure mismatch |
-| `UNSUPPORTED_CAPABILITY` | The current database does not support the requested capability                                      |
+| Error code               | Description                                                                                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `VALIDATION`             | Input does not match the model or API rules                                                                |
+| `NOT_FOUND`              | An `OrThrow` query, `update`, `delete`, or relation target found no record                                 |
+| `RECORD_NO_PRIMARY_KEY`  | A row method was called on a record whose projection lacks the primary key (only possible with `distinct`) |
+| `NUMERIC_OVERFLOW`       | An `int` or count exceeds the safe-integer range, or a numeric result is non-finite                        |
+| `INVALID_DATABASE_VALUE` | A value in the database does not match the model declaration, for example a JSON structure mismatch        |
+| `UNSUPPORTED_CAPABILITY` | The current database does not support the requested capability                                             |
 
 ### Write Safety
 

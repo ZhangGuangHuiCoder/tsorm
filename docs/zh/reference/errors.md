@@ -19,13 +19,14 @@ description: OrmError、MigrationError 和 SchemaError 的错误码及含义。
 
 ### 输入与查询
 
-| 错误码                   | 说明                                                    |
-| ------------------------ | ------------------------------------------------------- |
-| `VALIDATION`             | 输入不符合模型或 API 规则                               |
-| `NOT_FOUND`              | `OrThrow` 查询、`update`、`delete` 或关系目标找不到记录 |
-| `NUMERIC_OVERFLOW`       | `int` 或计数超出安全整数范围，或数值结果不是有限数      |
-| `INVALID_DATABASE_VALUE` | 数据库中的值不符合模型声明，例如 JSON 结构不匹配        |
-| `UNSUPPORTED_CAPABILITY` | 请求的能力超出当前数据库范围                            |
+| 错误码                   | 说明                                                           |
+| ------------------------ | -------------------------------------------------------------- |
+| `VALIDATION`             | 输入不符合模型或 API 规则                                      |
+| `NOT_FOUND`              | `OrThrow` 查询、`update`、`delete` 或关系目标找不到记录        |
+| `RECORD_NO_PRIMARY_KEY`  | 记录的投影缺少主键时调用了行方法（仅 `distinct` 查询可能出现） |
+| `NUMERIC_OVERFLOW`       | `int` 或计数超出安全整数范围，或数值结果不是有限数             |
+| `INVALID_DATABASE_VALUE` | 数据库中的值不符合模型声明，例如 JSON 结构不匹配               |
+| `UNSUPPORTED_CAPABILITY` | 请求的能力超出当前数据库范围                                   |
 
 ### 写入安全
 

@@ -41,7 +41,7 @@ function invalidDefault(col: Column, d: any): boolean {
   if (["int", "bigint"].includes(col.type) && !Number.isSafeInteger(d)) {
     return true;
   }
-  if (col.unsigned && (typeof d === "number" ? d < 0 : /^-/.test(d) && /[1-9]/.test(d))) {
+  if (col.unsigned && (typeof d === "number" ? d < 0 : d.startsWith("-") && /[1-9]/.test(d))) {
     return true;
   }
   return Boolean(col.enum && !col.enum.includes(d as string));

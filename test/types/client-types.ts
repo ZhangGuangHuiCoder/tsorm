@@ -1,6 +1,8 @@
 // Compile-time checks for generated client types, validated by `tsc -p tsconfig.types.json`. Never executed.
 // Every @ts-expect-error line below MUST fail to compile on its successor, otherwise tsc will flag the directive as unused.
-import { createClient, type PostRow, type UserRow } from "../fixtures/client.ts";
+import { createClient, schema, type Models, type PostRow } from "../fixtures/client.ts";
+import type { Client, RowMethods, Spec, WithRecords } from "../../src/index.ts";
+import { createClient as coreCreateClient } from "../../src/core/client.ts";
 import { mysql } from "../../src/adapters/mysql/index.ts";
 import { postgres } from "../../src/adapters/postgres/index.ts";
 
@@ -9,6 +11,9 @@ type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const assert = <T extends true>() => {
   return undefined as unknown as T;
 };
+
+/** A returned row: its fields plus the active-row methods it carries on the prototype. */
+type Row<M extends keyof Models> = Models[M]["row"] & RowMethods<Models, M>;
 
 export async function checks() {
   const db = createClient({ connection: "postgresql://u:p@localhost/app" });
@@ -19,18 +24,18 @@ export async function checks() {
   assert<Equal<typeof user.role, "admin" | "member">>();
   assert<Equal<typeof user.createdAt, Date>>();
   const maybe = await db.user.findUnique({ where: { email: "a" } });
-  assert<Equal<typeof maybe, UserRow | null>>();
+  assert<Equal<typeof maybe, Row<"User"> | null>>();
 
   // select narrows fields, include attaches relations, omit strips fields
   const selected = await db.user.findMany({
     select: { email: true, posts: { select: { title: true } } },
   });
-  assert<Equal<(typeof selected)[number], { email: string; posts: { title: string }[] }>>();
+  assert<Equal<(typeof selected)[number], { email: string; posts: ({ title: string } & RowMethods<Models, "Post">)[] } & RowMethods<Models, "User">>>();
   const included = await db.post.findFirstOrThrow({ include: { author: true, reviewer: true } });
-  assert<Equal<typeof included.author, UserRow>>();
-  assert<Equal<typeof included.reviewer, UserRow | null>>();
+  assert<Equal<typeof included.author, Row<"User">>>();
+  assert<Equal<typeof included.reviewer, Row<"User"> | null>>();
   const omitted = await db.post.findFirstOrThrow({ omit: { content: true } });
-  assert<Equal<keyof typeof omitted, Exclude<keyof PostRow, "content">>>();
+  assert<Equal<Exclude<keyof typeof omitted, keyof RowMethods<Models, "Post">>, Exclude<keyof PostRow, "content">>>();
 
   // Scalar types
   const product = await db.product.findFirstOrThrow();
@@ -59,6 +64,30 @@ export async function checks() {
   assert<Equal<typeof restoredUser.name, string | null>>();
   // @ts-expect-error Subsequent omit still excludes age.
   restoredUser.age; // oxlint-disable-line no-unused-expressions
+  // records is a createClient option (default true); $extend preserves whatever was chosen.
+  const offClient = createClient({ connection: "postgresql://u:p@localhost/app", records: false });
+  const offRow = await offClient.user.findFirstOrThrow({ where: { id: 1 } });
+  // @ts-expect-error records:false removes update from the type.
+  offRow.update; // oxlint-disable-line no-unused-expressions
+  // @ts-expect-error records:false removes delete from the type.
+  offRow.delete; // oxlint-disable-line no-unused-expressions
+  const offNested = await offClient.user.findFirstOrThrow({ where: { id: 1 }, include: { posts: true } });
+  // @ts-expect-error records:false removes row methods from nested rows too.
+  offNested.posts[0].update; // oxlint-disable-line no-unused-expressions
+  const offExtendedRow = await offClient.$extend({ omit: { user: { age: true } } }).user.findFirstOrThrow({ where: { id: 1 } });
+  // @ts-expect-error $extend({ omit }) keeps records:false from createClient.
+  offExtendedRow.refresh; // oxlint-disable-line no-unused-expressions
+  const offNoArgRow = await offClient.$extend().user.findFirstOrThrow({ where: { id: 1 } });
+  // @ts-expect-error $extend() without arguments also keeps records:false.
+  offNoArgRow.update; // oxlint-disable-line no-unused-expressions
+  // Explicit true and the default both carry methods, also after $extend.
+  await (await createClient({ connection: "postgresql://u:p@localhost/app", records: true }).user.findFirstOrThrow()).update({ name: "x" });
+  await (await db.$extend({ omit: { user: { age: true } } }).user.findFirstOrThrow()).update({ name: "x" });
+  // WithRecords handles the default S = Spec and explicit model specs without widening errors.
+  const specOff: Client<WithRecords<Spec, false>> = coreCreateClient(schema, { adapter: mysql("mysql://u:p@localhost/app"), records: false });
+  const modelsOn: Client<WithRecords<Models, true>> = coreCreateClient<Models>(schema, { adapter: mysql("mysql://u:p@localhost/app"), records: true });
+  void specOff;
+  void modelsOn;
   const overriddenVirtual = db
     .$extend({
       virtuals: {
@@ -104,6 +133,33 @@ export async function checks() {
   await db.user.groupBy({ by: ["email"], _count: true, having: { email: { _sum: { gt: 1 } } } });
   const booleanStats = await db.post.aggregate({ _min: { published: true } });
   assert<Equal<typeof booleanStats._min.published, boolean | null>>();
+
+  // Single-value aggregates reuse aggregate's numeric result types
+  const totalViews = await db.post.sum("views", { where: { published: true } });
+  assert<Equal<typeof totalViews, number | null>>();
+  const avgViews = await db.post.avg("views");
+  assert<Equal<typeof avgViews, number | null>>();
+  const minViews = await db.post.min("views", { deleted: "include" });
+  const maxViews = await db.post.max("views");
+  assert<Equal<typeof minViews, number | null>>();
+  assert<Equal<typeof maxViews, number | null>>();
+  const totalPrice = await db.product.sum("price");
+  const avgPrice = await db.product.avg("price");
+  const minPrice = await db.product.min("price");
+  const maxPrice = await db.product.max("price");
+  assert<Equal<typeof totalPrice, string | null>>();
+  assert<Equal<typeof avgPrice, string | null>>();
+  assert<Equal<typeof minPrice, string | null>>();
+  assert<Equal<typeof maxPrice, string | null>>();
+  const present = await db.user.exists({ where: { email: "a" } });
+  assert<Equal<typeof present, boolean>>();
+  await db.user.exists();
+  // @ts-expect-error Non-numeric fields do not accept the single-value aggregates
+  await db.post.sum("title");
+  // @ts-expect-error Unknown fields do not either
+  await db.post.avg("nope");
+  // @ts-expect-error exists only accepts where and deleted
+  await db.user.exists({ take: 1 });
 
   // Invalid inputs must fail at compile time
   // @ts-expect-error Unknown field

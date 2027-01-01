@@ -295,7 +295,7 @@ export function generateClient(schema: Schema, runtimeImport = "@ofis/tsorm"): s
   );
   for (const t of Object.values(schema.tables)) {
     lines.push(
-      `${JSON.stringify(t.name)}: { row: ${t.name}Row; create: ${t.name}Create; update: ${t.name}Update; dateFields:${fieldsOf(t, "datetime")}; bigintFields:${fieldsOf(t, "bigint")}; decimalFields:${fieldsOf(t, "decimal")}; jsonFields:${fieldsOf(t, "json")}; scalarCreate:${t.name}ScalarCreate; scalarUpdate:${t.name}ScalarUpdate; unique: ${t.name}Unique; relations: { ${Object.values(
+      `${JSON.stringify(t.name)}: { row: ${t.name}Row; create: ${t.name}Create; update: ${t.name}Update; dateFields:${fieldsOf(t, "datetime")}; bigintFields:${fieldsOf(t, "bigint")}; decimalFields:${fieldsOf(t, "decimal")}; jsonFields:${fieldsOf(t, "json")}; scalarCreate:${t.name}ScalarCreate; scalarUpdate:${t.name}ScalarUpdate; unique: ${t.name}Unique; records: true; relations: { ${Object.values(
         t.relations,
       )
         .filter((r) => {
@@ -310,8 +310,8 @@ export function generateClient(schema: Schema, runtimeImport = "@ofis/tsorm"): s
   lines.push(
     "};",
     `export const schema: Schema = ${JSON.stringify(schema).replace(/"__proto__":/g, '["__proto__"]:')};`,
-    "export const createClient = (options: ClientOptions) => {",
-    "  return internalCreateClient<Models>(schema, options);",
+    'export const createClient = <const R extends boolean = true>(options: Omit<ClientOptions, "records"> & { records?: R }) => {',
+    "  return internalCreateClient<Models, R>(schema, options);",
     "};",
     "export default createClient;",
   );

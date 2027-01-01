@@ -1,7 +1,7 @@
 // Complex nested writes and queries: multi-level nesting, combining relation operations in one request, execution order, deep rollback,
 // and combinations of nested include / select / filter / count / order.
 import { expect, test } from "bun:test";
-import { eachDatabase, expectOrmError, makeUser } from "../helpers/client.js";
+import { eachDatabase, expectOrmError, makeUser, plain } from "../helpers/client.js";
 
 eachDatabase("nested writes and queries", (ctx) => {
   /** One author, two posts, each with tags and comments from another user. */
@@ -163,7 +163,7 @@ eachDatabase("nested writes and queries", (ctx) => {
     });
     expect(updated.name).toBe("Renamed");
     expect(updated.profile?.bio).toBe("edited");
-    expect(updated.following).toEqual([{ email: "reader@x.com" }]);
+    expect(plain(updated.following)).toEqual([{ email: "reader@x.com" }]);
     expect(
       updated.posts.map((p) => {
         return [
@@ -320,7 +320,7 @@ eachDatabase("nested writes and queries", (ctx) => {
         },
       },
     });
-    expect(tree).toEqual({
+    expect(plain(tree)).toEqual({
       name: "root",
       children: [
         { name: "a", children: [{ name: "a2", children: [] }] },
@@ -352,7 +352,7 @@ eachDatabase("nested writes and queries", (ctx) => {
         },
       },
     });
-    expect(loaded.posts).toEqual([
+    expect(plain(loaded.posts)).toEqual([
       { title: "via post", tags: [{ name: "both" }] },
       { title: "via tag", tags: [{ name: "both" }] },
     ]);
@@ -434,7 +434,7 @@ eachDatabase("nested writes and queries", (ctx) => {
       },
     });
     expect(row.name).toBe("Author");
-    expect(row.profile).toEqual({ bio: "writes things" });
+    expect(plain(row.profile)).toEqual({ bio: "writes things" });
     expect(
       row.posts.map((p) => {
         return [
@@ -470,12 +470,12 @@ eachDatabase("nested writes and queries", (ctx) => {
       },
       select: { email: true },
     });
-    expect(authors).toEqual([{ email: "author@x.com" }]);
+    expect(plain(authors)).toEqual([{ email: "author@x.com" }]);
     const commenters = await ctx.db.user.findMany({
       where: { comments: { some: { post: { is: { tags: { some: { name: "orm" } } } } } } },
       select: { email: true },
     });
-    expect(commenters).toEqual([{ email: "reader@x.com" }]);
+    expect(plain(commenters)).toEqual([{ email: "reader@x.com" }]);
   });
 
   // Relation filters combined with relation ordering, pagination and distinct
@@ -499,7 +499,7 @@ eachDatabase("nested writes and queries", (ctx) => {
       orderBy: { views: "desc" },
       select: { title: true, authorId: true },
     });
-    expect(perAuthor).toEqual([
+    expect(plain(perAuthor)).toEqual([
       { title: "By reader", authorId: reader.id },
       { title: "First", authorId: author.id },
     ]);

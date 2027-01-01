@@ -15,6 +15,7 @@ description: 读取记录，使用过滤条件、投影、关系加载、排序�
 | `findUniqueOrThrow` | 报 `NOT_FOUND` | 同上，返回类型不含 `null` |
 | `findManyAndCount`  | `data` 为 `[]` | 同时返回列表和总数        |
 | `count`             | 返回 `0`       | 统计匹配记录数            |
+| `exists`            | 返回 `false`   | 判断是否存在匹配记录      |
 
 ```ts
 const posts = await db.post.findMany({
@@ -28,6 +29,48 @@ const total = await db.post.count({ where: { published: true } });
 ```
 
 - `findUnique` 的 `where` 必须是完整唯一键：完整主键（含 `@@id` 的全部字段）、`@unique` 字段，或 `@@unique` 的全部字段。
+
+## 活动行
+
+- 查询与写操作返回的记录直接在原型上携带操作方法：`update`、`delete`、`forceDelete`、`restore`、`refresh`
+- 方法全部按记录的主键定位（含 `@@id` 复合主键），软删语义与对应的模型方法一致
+- `update(data)` 按主键更新并返回重读的整条记录；`refresh()` 重读并在原对象上覆盖自有字段，返回 `void`——`refresh()` 以最新标量行就地覆盖，原先经 `include` 加载的关系字段与 `_count` 会被移除，需要时请重新查询
+- `include` 加载的嵌套记录同样携带，方法按其所属模型的主键定位
+
+```ts
+const user = await db.user.findFirst({ where: { email: "alice@example.com" } });
+await user.update({ name: "Alice" }); // 返回重读的整条记录
+await user.delete(); // 软删模型上为软删除
+
+const post = await db.post.findFirst({ include: { author: true } });
+await post.author.update({ name: "Bob" });
+```
+
+- 方法从 `this` 读取记录字段，但自身位于原型上：相等比较、`JSON.stringify`、展开与 `Object.keys` 都只见数据字段
+- 投影未包含主键时方法照常可用：底层查询本就会取回主键列（编译器既有行为，不改动 SQL 编译层），物化投影行时再把已取回的主键值以不可枚举的自有属性回挂到记录上，类型层与上述工具均不可见
+- `distinct` 查询跳过回挂——投影缺少主键的记录在调用方法时抛 `RECORD_NO_PRIMARY_KEY`（唯一的回退路径）
+- 方法捕获产生该记录的客户端：事务内产生的行在事务结束后调用抛 `TRANSACTION_CLOSED`；事务外的行在事务内调用会自动加入该事务
+- 默认开启；在 `createClient` 中传入 `records: false` 可关闭行方法（运行时与类型层均不携带），也不再回挂影子主键：
+
+```ts
+const plainDb = createClient({ connection: "mysql://root@127.0.0.1:3306/demo", records: false });
+```
+
+注意事项与已知限制：
+
+- **类型层移除需传字面量 `records: false`。** 要在类型层去掉行方法，必须传入字面量 `records: false`（或 `as const`）。若传入运行时求值的 `boolean` 变量（如 `const flag: boolean = ...` 或参数透传 `{ records: flag }`），静态类型仍会保留方法，而运行时按实际值关闭——这是 TypeScript 的静态限制。建议始终使用字面量
+- **同名字段会遮蔽方法。** 模型若存在名为 `update`、`delete`、`forceDelete`、`restore` 或 `refresh` 的字段，该字段作为自有属性优先于原型方法。schema 解析器**不会**为此拒绝这些名字（避免破坏既有 schema）；依赖行方法时请在模型上避开这五个保留名
+- **TypeScript 测试的破坏性变更（breaking note）：** `expect(row).toEqual({ ... })` 传入行对象字面量时在类型层不再通过编译，因为字面量缺少方法成员。运行时比较仍然忽略原型方法，因此可比较纯数据形状（在类型层 `Omit` 掉五个方法名，或使用一个返回数据字段的小助手），或使用非对称匹配器：
+
+```ts
+// 从类型中去掉五个方法名（运行时它们位于原型上）：
+type Data = Omit<typeof row, "update" | "delete" | "forceDelete" | "restore" | "refresh">;
+expect(row as Data).toEqual({ id: 1, email: "alice@example.com", name: "Alice" });
+// 不声明数据类型时，也可以只匹配部分字段：
+expect(row).toEqual(expect.objectContaining({ email: "alice@example.com" }));
+```
+
+- **`refresh()` 后影子主键仍保持不可枚举。** 投影未包含主键的行执行 `refresh()` 后会补齐其余字段，但主键仍保持不可枚举——`Object.keys`、展开与 `JSON.stringify` 依然不含它，这是影子键的设计语义而非缺陷
 
 ## 过滤条件
 
@@ -247,6 +290,19 @@ const { data, total } = await db.account.findManyAndCount({
 - `cursor`、`skip`、`take` 和投影不影响它。
 - 单独调用时开启 `repeatable read` 只读快照事务，在已有事务中则复用，但隔离级别为 `read committed` 时会报 `TRANSACTION_ISOLATION`，因为无法保证两次读取一致。
 - 详见[事务](./transactions.md#隔离级别)。
+
+## 存在性
+
+```ts
+if (await db.user.exists({ where: { email: "alice@example.com" } })) {
+  // ...
+}
+```
+
+- 等价于用 `LIMIT 1` 只取主键地取一行，不做全表 count
+- 省略 `where` 时判断表是否非空
+- `deleted` 的软删除可见性与 `findMany` 完全一致
+- 未命中返回 `false`；查询异常按常规错误通道上抛
 
 ## 下一步
 

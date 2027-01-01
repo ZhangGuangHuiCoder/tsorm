@@ -290,7 +290,7 @@ type DecimalFields<S extends Spec, K extends keyof S> = S[K] extends {
   ? Extract<D, keyof QueryableRow<S, K>>
   : never;
 type BigintFields<S extends Spec, K extends keyof S> = Extract<S[K]["bigintFields"], keyof QueryableRow<S, K>>;
-type NumericFields<S extends Spec, K extends keyof S> = Numeric<QueryableRow<S, K>> | DecimalFields<S, K> | BigintFields<S, K>;
+export type NumericFields<S extends Spec, K extends keyof S> = Numeric<QueryableRow<S, K>> | DecimalFields<S, K> | BigintFields<S, K>;
 type Fields<R, K extends keyof R = keyof R> = Partial<Record<K, boolean>>;
 export type AggregateArgs<S extends Spec, K extends keyof S> = {
   where?: Where<S, K>;
