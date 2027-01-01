@@ -14,8 +14,6 @@
 
 ## 1. 目标语义
 
-查询返回的行对象直接携带操作方法（ThinkORM 风格）：
-
 ```ts
 const user = await db.user.findFirst({ where: { id: 1 } });
 await user.update({ name: "x" }); // 按主键更新
@@ -26,25 +24,33 @@ await user.delete(); // 按主键删除（软删配置下为软删除）
 
 ### D1：共享原型注入（推荐）——非自有属性、非包装器
 
-调研实证（bun 1.5.0 本机实测）：
-
 | 方案                                                               | 对现有 ~200+ 处整行 `toEqual` 断言                        | JSON.stringify / {...row} 展开 | 每行成本            | 结论     |
 | ------------------------------------------------------------------ | --------------------------------------------------------- | ------------------------------ | ------------------- | -------- |
 | **共享原型**（方法挂 `Object.create(proto)` 的原型上，非自有属性） | ✅ 不受影响（实测通过）                                   | ✅ 方法不可见，行为不变        | 一次 setPrototypeOf | **采用** |
 | 自有属性方法                                                       | ❌ 立即破坏几乎所有整行断言，用户 JSON 序列化也会带上方法 | —                              | —                   | 否决     |
 | 包装器对象（独立 Record 类）                                       | ❌ 返回类型身份改变，等于换掉现有返回值语义               | —                              | —                   | 否决     |
 
-已知限制（如实记录）：实测 bun 1.5.0 的 `toStrictEqual` 对带原型方法的整行同样通过（原型方法不计入比较）；但 `toEqual` 在 **TypeScript 类型层**要求字面量可赋给带方法的行类型（运行时不校验类型），下游用对象字面量写 `expect(row).toEqual({...})` 需改比较数据形状，见 `docs/client/queries.md` 活动行注意事项。深比较库可能把行判为非普通对象。方法全部从 `this` 读取字段值，行数据仍是自有属性。
+- **已知限制（bun 1.5.0 实测）**：`toStrictEqual` 对带原型方法的整行同样通过（原型方法不计入比较）；`toEqual` 在 **TypeScript 类型层**要求字面量可赋给带方法的行类型（运行时不校验类型），下游用对象字面量写 `expect(row).toEqual({...})` 需改比较数据形状，见 `docs/client/queries.md` 活动行注意事项。深比较库可能把行判为非普通对象。方法全部从 `this` 读取字段值，行数据仍是自有属性。
 
-**Proxy 方案评估（2027-01-01 实测后否决）**：`new Proxy(row, handler)` get 陷阱返回方法在行为上大体兼容（bun 实测 toEqual/JSON.stringify/展开/console 均干净），但存在三个原型方案没有的代价：① 方法身份不稳定（`row.update !== row.update`，每次 get 产生新函数），需在 handler 内做绑定缓存，陷阱逻辑越修越像自维护运行时；② 每行开销实测更高（10 万行：创建 10.6ms vs 原型 6.8ms，约 1.6 倍；属性访问经陷阱 2.99ms vs 1.41ms，约 2 倍）；③ exotic object 边角（ownKeys/get/has 陷阱自证正确、调试器显示 Proxy 形态）。且本方案真正困难的部分——类型层 Result/Payload 交叉、事务捕获语义、嵌套行对齐、主键守卫——与挂载机制无关，Proxy 一个也解决不了。Proxy 的用武之地是动态拦截（如未来的懒关系加载 `user.posts()`），固定 5 个方法用不到。故维持共享原型。
+| 维度                 | Proxy 方案（`new Proxy(row, handler)`，2027-01-01 实测后否决）                        | 共享原型       |
+| -------------------- | ------------------------------------------------------------------------------------- | -------------- |
+| 行为兼容（bun 实测） | `toEqual` / `JSON.stringify` / 展开 / `console` 均干净                                | 同等           |
+| 方法身份             | 不稳定（`row.update !== row.update`，每次 get 产生新函数），需在 handler 内做绑定缓存 | 稳定           |
+| 10 万行创建耗时      | 10.6ms（约 1.6 倍）                                                                   | 6.8ms          |
+| 10 万行属性访问耗时  | 2.99ms（约 2 倍）                                                                     | 1.41ms         |
+| exotic object 边角   | `ownKeys` / `get` / `has` 陷阱自证正确；调试器显示 Proxy 形态                         | 无             |
+| 与挂载机制无关的难点 | 类型层 `Result` / `Payload` 交叉、事务捕获语义、嵌套行对齐、主键守卫均无法解决        | 同样需单独处理 |
+| 适用边界             | 动态拦截（如未来的懒关系加载 `user.posts()`）                                         | 固定 5 个方法  |
+| 裁决                 | 否决                                                                                  | 采用           |
 
 ### D2：挂载点——`Engine.project` 唯一出口
 
-find 与全部写操作（create/update/upsert/delete/restore/forceDelete/createManyAndReturn/updateManyAndReturn）的返回行共用 `engine.ts` 的 `project`（212-327），在此统一挂原型是唯一收敛点。方法闭包捕获**产生该行的 delegate**（client.ts `make` 工厂构建原型表 per-table 挂钩传入 engine）。
+- 挂载点：`engine.ts` 的 `project`（212-327），覆盖 find 与全部写操作（create/update/upsert/delete/restore/forceDelete/createManyAndReturn/updateManyAndReturn）的返回行；方法闭包捕获**产生该行的 delegate**（client.ts `make` 工厂构建原型表 per-table 挂钩传入 engine）。
 
 ### D3：嵌套行（include 子行）同样挂载
 
-运行时 `project` 自递归，嵌套行与顶层行同厂；类型层 `Payload`（client-types.ts:206-217，公开导出类型）与 `Result`（289-293）同时交叉 `RowMethods`——**运行时与类型严格对齐**，不做「顶层有、嵌套没有」的区分（避免新增内部标志位和两套语义）。嵌套行方法按其所属表的主键定位（`keyOf` 已支持复合主键，bulk-writes.ts:11-17）。
+- **运行时与类型严格对齐**：`project` 自递归，嵌套行与顶层行同厂；类型层 `Payload`（client-types.ts:206-217，公开导出类型）与 `Result`（289-293）同时交叉 `RowMethods`，不做「顶层有、嵌套没有」的区分。
+- 嵌套行方法按其所属表的主键定位（`keyOf` 已支持复合主键，bulk-writes.ts:11-17）。
 
 ### D4：方法集（Phase 1）
 
@@ -65,7 +71,7 @@ interface RowMethods<S extends Spec, K extends keyof S> {
 
 ### D5：默认开启，退出开关放在 `createClient` 选项（v4 裁决）
 
-默认开启活动行；在 client 构造处通过 `createClient({ adapter, ..., records: false })` 关闭。**不放进 `$extend`**——records 是 client 实例级语义，与 `omit`/`virtuals` 这类模型扩展选项不同。
+- **默认开启**；关闭方式：`createClient({ adapter, ..., records: false })`。**不放进 `$extend`**：records 是 client 实例级语义，与 `omit`/`virtuals` 这类模型扩展选项不同。
 
 - 类型层：`createClient` 泛型推断 `R extends boolean = true`（`records?: R`），返回类型经 `WithRecords<Spec, R>` 决定行方法有无；Spec 仍承载 `records?: boolean` 字段。运行时默认 true，显式 false 时不挂原型、不做影子主键回挂。
 - `$extend` 移除 `records` 参数，重建 client 时把当前 `records` 原样传递——保证「`records:false` 的 client 经 `$extend({ omit })` 后仍然关闭」（运行时与类型一致）。WithRecords 在 createClient 出口一次性应用，无需在 $extend 层叠布尔覆盖规则（原层叠规则废除）。
@@ -73,14 +79,13 @@ interface RowMethods<S extends Spec, K extends keyof S> {
 ### D6：不实现（本期基线）
 
 - `save()` / `new User({...}).save()` 实例化语义：create() 已覆盖创建，无构造器需求不引入。
-- 行方法上的关系操作（如 `user.posts.create(...)`）：嵌套写已有 delegate 层实现，行上不重复。
+- 行方法上的关系写操作（如 `user.posts.create(...)`）：嵌套写已有 delegate 层实现，行上不重复；关系读取见 docs/design/active-row-relations.md（已裁决关系名直挂 + 多关系维持 include）。
 - 动态方法族、per-model 粒度开关（Phase 2 候选）。
 
 ## 3. 影响面（调研实证）
 
-必然触碰：`engine.ts`（project 出口挂钩）、`client-types.ts`（Result/Payload 交叉 RowMethods + WithRecords）、`client.ts`（$extend 管道 + 原型工厂）、`schema/generate.ts`（Spec 承载 records 标志，仿 omitted）、**select 编译层**（影子主键：查询投影自动追加主键列，src/query 编译路径）、文档中英多份。
-
-**已知必然成本**：test/types/display-cases.ts 的悬停文本断言会因 Result 增加方法而变化，需同步更新（这是类型面变化的直接后果，不是缺陷）。
+- **必然触碰**：`engine.ts`（project 出口挂钩）、`client-types.ts`（Result/Payload 交叉 RowMethods + WithRecords）、`client.ts`（$extend 管道 + 原型工厂）、`schema/generate.ts`（Spec 承载 records 标志，仿 omitted）、**select 编译层**（影子主键：查询投影自动追加主键列，src/query 编译路径）、文档中英多份。
+- **已知必然成本**：test/types/display-cases.ts 的悬停文本断言会因 Result 增加方法而变化，需同步更新（类型面变化的直接后果，非缺陷）。
 
 ## 6. 预期行为示例（行为基准）
 

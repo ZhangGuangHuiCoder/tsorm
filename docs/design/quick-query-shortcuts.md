@@ -15,13 +15,14 @@
 
 ## 1. 背景与目标
 
-当前 client 查询 API 已覆盖基础 CRUD 与聚合（`findMany / findManyAndCount / findFirst(+OrThrow) / findUnique(+OrThrow) / count / aggregate / groupBy` 等）。对照 Prisma、Drizzle、Eloquent 的常用面，存在三类高频缺口：
+- 现有 client 查询 API：`findMany / findManyAndCount / findFirst(+OrThrow) / findUnique(+OrThrow) / count / aggregate / groupBy`；对照 Prisma、Drizzle、Eloquent 常用面存在三类高频缺口（见下）。
 
 1. 判断记录是否存在，目前只能 `count(...) > 0`，多扫全量；
 2. 取单个聚合值，目前 `aggregate({ _sum: { x: true } })` 后还要嵌套解包；
 3. 分页查询，目前手算 `skip = (page - 1) * pageSize`，且深偏移（`skip` 很大时）性能差、翻页期间数据变动会导致窗口重叠或丢失，没有游标翻页。
 
-**目标**：以现有 `findMany / count / aggregate` 为基础做薄封装，不改动 SQL 编译层与适配器，补齐快捷方法：`exists`、单值聚合、`paginate`（offset 分页）、`paginateCursor`（游标分页）。**非目标**：不新增动态方法族、不做 API 面无收益膨胀（见 §7）。
+- **目标**：以现有 `findMany / count / aggregate` 为基础做薄封装，不改动 SQL 编译层与适配器，补齐快捷方法：`exists`、单值聚合、`paginate`（offset 分页）、`paginateCursor`（游标分页）。
+- **非目标**：不新增动态方法族、不做 API 面无收益膨胀（见 §7）。
 
 ## 2. 方案总览
 
@@ -32,17 +33,18 @@
 | `paginate(args)`                      | `findManyAndCount` + 手算 skip                | 返回 `{ items, total, page, pageSize }`              |
 | `paginateCursor(args)`                | `findMany({ cursor, skip: 1, take })`         | 返回 `{ items, pageSize, nextCursor }`，不执行 count |
 
-四者均为 `findModelDelegate<S, K>` 上的新增成员，风格与现有方法一致（泛型 `<S, K>`、可选 args、复用 `DeletedMode` 软删除语义）。
+- 四者均为 `findModelDelegate<S, K>` 上的新增成员，风格与现有方法一致（泛型 `<S, K>`、可选 args、复用 `DeletedMode` 软删除语义）。
 
 ## 3. 设计决策
 
 ### D1：范围锁定
 
-`exists`、单值聚合、offset 分页、游标分页覆盖日常查询的高频场景，且全部可在现有 `findMany / count / aggregate` 之上薄封装实现，不动 SQL 编译层。`firstOrCreate / chunk / findManyByIds / latest / pluck` 有价值但不进本期（见 §7）。
+- 本期范围：`exists`、单值聚合、offset 分页、游标分页均可在 `findMany / count / aggregate` 之上薄封装实现，不动 SQL 编译层。
+- 不进本期：`firstOrCreate / chunk / findManyByIds / latest / pluck`（见 §7）。
 
 ### D2：分页采用独立方法，不重载 `findManyAndCount`
 
-评审讨论后的结论：**不通过重载让 `findManyAndCount` 兼容 `page / pageSize` 参数**。理由：
+- **裁决**：不通过重载让 `findManyAndCount` 兼容 `page / pageSize` 参数。
 
 1. **参数形态冲突**：`FindArgs` 已有可选的 `skip / take`。重载后两套分页坐标共存于一个方法，`{ skip: 50, page: 2 }` 同时出现时必须定义优先级或报错规则——这是隐式的语义负担；独立方法没有冲突面。
 2. **类型层代价**：现有签名带三个 `const` 泛型与投影推导（`Result<S, K, P, I, O>` 已是项目中最复杂的类型）。重载需引入条件类型按 `args extends { page?: number }` 分派返回值，推断变脆、报错不可读、测试矩阵翻倍；独立方法签名是平的，推导路径与 `findMany` 一致。
@@ -51,7 +53,7 @@
 
 ### D3：游标分页独立为 `paginateCursor`，与 `paginate` 分离（v4 裁决，推翻 v3 的判别联合方案）
 
-v3 曾将两种模式合并进一个 `paginate`，用 `mode: "offset" | "cursor"` 判别联合区分返回值。评审裁决改为拆分，理由：
+- **v3 → v4 裁决**：v3 曾将两种模式合并进一个 `paginate`，用 `mode: "offset" | "cursor"` 判别联合区分返回值；v4 改为拆分为 `paginate` 与 `paginateCursor`。
 
 1. **消除收窄摩擦**：判别联合要求调用方以 `res.mode` 收窄后才能访问 `total / nextCursor`，且会出现「不可达 else 分支」这类噪音代码；两个方法各自的返回类型是单一形状，签名平直，调用方写法即意图。
 2. **条件返回类型不可行**：若用 `A extends { cursor: ... } ? CursorResult : OffsetResult` 按传参自动分派，最常见的游标循环写法首轮 `cursor: X | undefined` 会使 `A extends { cursor: ... }` 判定为 false，稳定推出错误的 OffsetResult 分支——正是 D2 第 2 条拒绝条件类型的原因。
@@ -128,7 +130,8 @@ render(res.items, res.total); // 无需收窄
 
 ### 4.4 `paginateCursor`（游标分页）
 
-`findMany` 已有完整游标能力（`FindArgs.cursor`，keyset 实现：anchor 翻译为行比较 WHERE，并自动追加内部主键保证确定序，见 `src/core/engine.ts:92-136`）。`paginateCursor` 是其上的**三件套薄封装**，不新增 SQL 形态：
+- `findMany` 已有完整游标能力：`FindArgs.cursor`，keyset 实现（anchor 翻译为行比较 WHERE，并自动追加内部主键保证确定序，见 `src/core/engine.ts:92-136`）。
+- `paginateCursor` 是其上的**三件套薄封装**，不新增 SQL 形态：
 
 1. 自动 `skip: 1`——现有 `findMany` 游标行本身会出现在结果中，不跳过则每页首条与上一页末条重复；
 2. 生成 `nextCursor`——取本页最后一条的唯一键回传，翻页样板逻辑收口；

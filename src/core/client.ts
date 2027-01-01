@@ -1,4 +1,5 @@
 import { createMany, updateMany, keyOf } from "./bulk-writes.js";
+import { createRowPrototypes, type WithRecords } from "./active-record.js";
 import { withVirtuals } from "./client-types.js";
 import { visibleWhere } from "../query/predicates.js";
 import { compileRaw, rawQuery } from "./raw.js";
@@ -7,7 +8,7 @@ import { observeAdapter } from "./events.js";
 import type { Logger } from "./events.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { internalModelKey, internalModelTable, internalPrimaryKey, type Schema } from "../schema/model.js";
-import type { Spec, Client, WithRecords } from "./client-types.js";
+import type { Spec, Client } from "./client-types.js";
 import type { Adapter, RuntimeAdapter, Session, TransactionOptions } from "./adapter.js";
 import { Engine } from "./engine.js";
 import { OrmError, fail, guardMassWrite, checkObject, checkOptions, requireWhere } from "../shared/index.js";
@@ -175,10 +176,6 @@ function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, lif
   }
   const make = (scope?: Scope) => {
     const client: any = Object.create(null);
-    // Active-row prototypes, filled in after the model delegates below: engines read them at
-    // construction time, which always happens after `make` has returned. Null-prototype map so
-    // a table named `__proto__` never hits a prototype setter.
-    const rowProtos: Record<string, object | undefined> = Object.create(null);
     const exec = (fn: (e: Engine) => Promise<any>, mode: boolean | "snapshot" = false): Promise<any> => {
       const current = scope ?? context.getStore();
       if (current) {
@@ -446,55 +443,8 @@ function makeClient<S extends Spec>(schema: Schema, adapter: RuntimeAdapter, lif
         },
       };
     }
-    // Active rows: one shared prototype per table, built once per client. The methods close over
-    // the delegate that produced the row, so a row born in a transaction stays bound to it
-    // (raising TRANSACTION_CLOSED outside) and an outer row called inside a transaction joins it.
-    if (records) {
-      for (const t of Object.values(schema.tables)) {
-        const delegate = client[internalModelKey(t)];
-        const proto: Record<string, any> = {};
-        const keys = internalPrimaryKey(t);
-        // Rows whose projection lacks the primary key (distinct only) cannot locate themselves.
-        const whereOf = (row: any) => {
-          for (const key of keys) {
-            if (row[key] === undefined) {
-              throw new OrmError("RECORD_NO_PRIMARY_KEY", `${t.name} row methods need the primary key, which this projection does not include`);
-            }
-          }
-          return keyOf(t, row);
-        };
-        const methods = {
-          /** Updates by primary key and returns the re-read row. */
-          async update(this: any, data: any) {
-            return delegate.update({ where: whereOf(this), data });
-          },
-          async delete(this: any) {
-            await delegate.delete({ where: whereOf(this) });
-          },
-          async forceDelete(this: any) {
-            await delegate.forceDelete({ where: whereOf(this) });
-          },
-          async restore(this: any) {
-            await delegate.restore({ where: whereOf(this) });
-          },
-          /** Re-reads the row by primary key and overwrites the row's own fields in place. */
-          async refresh(this: any) {
-            const fresh = await delegate.findUniqueOrThrow({ where: whereOf(this) });
-            for (const key of Object.keys(this)) {
-              if (!Object.hasOwn(fresh, key)) {
-                delete this[key];
-              }
-            }
-            Object.assign(this, fresh);
-          },
-        };
-        // Non-enumerable descriptors: `for (const k in row)` sees data fields only, just like JSON/spread.
-        for (const [name, value] of Object.entries(methods)) {
-          Object.defineProperty(proto, name, { value, writable: true, configurable: true, enumerable: false });
-        }
-        rowProtos[t.name] = proto;
-      }
-    }
+    // Active-row prototypes, built once all delegates exist; engines read `rowProtos` when `exec` runs.
+    const rowProtos = createRowPrototypes(schema, client, records);
     /** Explicit full-table write. Bulk methods reject an empty `where`, so clearing a table goes through here; the call itself is the confirmation, so `maxAffected` does not apply. */
     client.$clear = (model: any, options: any = {}) => {
       return exec(async (e) => {

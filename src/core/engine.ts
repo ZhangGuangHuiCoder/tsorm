@@ -1,4 +1,5 @@
 import { visibleWhere } from "../query/predicates.js";
+import { attachActiveRow, type RowPrototypes } from "./active-record.js";
 import { relationUpdate } from "./relation-writes.js";
 import { randomUUID } from "node:crypto";
 import { internalOmitted, internalPrimaryKey, type Schema, type Table, type Relation } from "../schema/model.js";
@@ -14,7 +15,7 @@ export class Engine extends StatementCompiler {
     adapter: RuntimeAdapter,
     readonly session: Session,
     /** Per-table row prototype from the client's record methods; absent when records are disabled. */
-    readonly rowPrototypes?: Record<string, object | undefined>,
+    readonly rowPrototypes?: RowPrototypes,
   ) {
     super(schema, adapter);
   }
@@ -214,14 +215,8 @@ export class Engine extends StatementCompiler {
   async project(t: Table, rows: any[], args: any): Promise<any[]> {
     const d = this.adapter.dialect;
     const omit = internalOmitted(t, args);
-    // Active rows: every projected row shares the table's method prototype. The underlying query
-    // already selects the primary key columns (existing compiler behavior — the SQL compiler is
-    // unchanged), so rows whose own projection lacks them get the fetched values reattached here
-    // as non-enumerable own properties — invisible to equals, JSON, spreads and Object.keys.
-    // Distinct queries skip the shadow: deduplication has already happened, and a projection
-    // without the key leaves the row methods to raise RECORD_NO_PRIMARY_KEY.
+    // Active rows: every projected row shares the table's method prototype (see attachActiveRow).
     const proto = this.rowPrototypes?.[t.name];
-    const keys = proto && args.distinct === undefined ? internalPrimaryKey(t) : [];
     // Precompute the shared selected keys once; use one shallow copy per row without entries/filter/map intermediates.
     const selectedKeys = args.select ? Object.keys(args.select).filter((k) => args.select[k] && t.columns[k]) : undefined;
     const output = rows.map((row) => {
@@ -239,15 +234,7 @@ export class Engine extends StatementCompiler {
         );
       }
       if (proto) {
-        for (const key of keys) {
-          if (!Object.hasOwn(projected, key)) {
-            const value = row[key];
-            if (value !== undefined) {
-              Object.defineProperty(projected, key, { value, writable: true, enumerable: false, configurable: true });
-            }
-          }
-        }
-        Object.setPrototypeOf(projected, proto);
+        attachActiveRow(projected, row, t, proto, args.distinct === undefined);
       }
       return projected;
     });

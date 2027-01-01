@@ -32,7 +32,7 @@ const total = await db.post.count({ where: { published: true } });
 
 ## Active Rows
 
-- Returned records carry operation methods on their prototype: `update`, `delete`, `forceDelete`, `restore`, and `refresh`
+- Returned records carry operation methods on their prototype: `update`, `delete`, `forceDelete`, `restore`, `refresh`, and one reader per relation (named after the relation)
 - All of them locate the record by its primary key (composite `@@id` keys included); the soft-delete semantics match the corresponding model method
 - `update(data)` writes by primary key and returns the re-read record; `refresh()` re-reads it and overwrites the record's own fields in place, returning `void` — `refresh()` overwrites with the latest scalar row, so relation fields loaded via `include` and `_count` are removed; re-query if you need them
 - Nested records from `include` carry them too, located by their own model's key
@@ -44,8 +44,15 @@ await user.delete(); // soft-deletes on soft-delete models
 
 const post = await db.post.findFirst({ include: { author: true } });
 await post.author.update({ name: "Bob" });
+
+// Relation readers: read a relation on demand, located by the current row's primary key
+await user.posts(); // Post[], each row is itself active
+await user.posts({ where: { published: true }, take: 5, select: { title: true } });
+const latest = await db.post.findFirst({ where: { id: 1 } });
+await (await latest.author()).posts(); // readers chain
 ```
 
+- Relation readers reuse the `include` path: they accept `include` sub-options (`where`, `orderBy`, `skip`, `take`, `select`, `include`, `omit`, `deleted` for to-many; projection options only for to-one), return active rows, and follow the same soft-delete visibility. Once a relation is loaded via `include`, its own data field shadows the same-named reader with no extra query; use `include` to load several relations at once. Readers never write relations
 - Methods read the record's fields from `this` but live on the prototype: equality checks, `JSON.stringify`, spreads, and `Object.keys` stay data-only
 - A projection that leaves out the primary key still works: the underlying query already fetches the primary key columns (no SQL compiler change), and materialization reattaches the fetched values onto the row as non-enumerable own properties, invisible to the type and to the tools above
 - `distinct` queries skip the reattachment — a record whose projection lacks the primary key raises `RECORD_NO_PRIMARY_KEY` when a method is called (its only fallback path)
@@ -55,8 +62,6 @@ await post.author.update({ name: "Bob" });
 ```ts
 const plainDb = createClient({ connection: "mysql://root@127.0.0.1:3306/demo", records: false });
 ```
-
-Notes and limitations:
 
 - **Literal `records: false` for type-level removal.** Removing the row methods from the static types requires passing the literal `records: false` (or `as const`). If you pass a runtime-evaluated `boolean` variable (such as `const flag: boolean = ...` or parameter pass-through `{ records: flag }`), the static types still keep the methods while runtime turns them off according to the value — a TypeScript static-typing limitation. Prefer a literal
 - **Same-name fields shadow the methods.** A model field named `update`, `delete`, `forceDelete`, `restore`, or `refresh` is an own property and wins over the prototype method. The parser does not reject such names (to keep existing schemas working); avoid them on models if you rely on row methods

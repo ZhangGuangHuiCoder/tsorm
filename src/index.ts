@@ -13,7 +13,8 @@
  */
 import * as core from "./core/client.js";
 import { adapterFor } from "./adapters/registry.js";
-import type { Client, Spec, WithRecords } from "./core/client-types.js";
+import type { Client, Spec } from "./core/client-types.js";
+import type { WithRecords } from "./core/active-record.js";
 import type { Schema } from "./schema/model.js";
 
 // ─── 运行时值：客户端构造、错误与哨兵 ──────────────────────────────────────
@@ -56,7 +57,8 @@ export type { Client, TxClient, Spec, Query, Payload, Where, OrderBy, JsonFilter
 export type { Capabilities, TransactionOptions, IsolationLevel } from "./core/adapter.js";
 export type { Logger, ClientEvent } from "./core/events.js";
 export type { FieldUpdate, DecimalUpdate, Invalid } from "./core/client-types.js";
-export type { OmitFields, GlobalOmit, WithOmit, WithRecords, RowMethods, SortOrder } from "./core/client-types.js";
+export type { OmitFields, GlobalOmit, WithOmit, SortOrder } from "./core/client-types.js";
+export type { RowMethods, WithRecords } from "./core/active-record.js";
 export type { DeletedMode } from "./query/predicates.js";
 
 // ─── 原生查询 ─────────────────────────────────────────────────────────────

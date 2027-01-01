@@ -30,12 +30,28 @@ export async function checks() {
   const selected = await db.user.findMany({
     select: { email: true, posts: { select: { title: true } } },
   });
-  assert<Equal<(typeof selected)[number], { email: string; posts: ({ title: string } & RowMethods<Models, "Post">)[] } & RowMethods<Models, "User">>>();
+  assert<Equal<(typeof selected)[number], { email: string; posts: ({ title: string } & RowMethods<Models, "Post">)[] } & Omit<RowMethods<Models, "User">, "posts">>>();
   const included = await db.post.findFirstOrThrow({ include: { author: true, reviewer: true } });
   assert<Equal<typeof included.author, Row<"User">>>();
   assert<Equal<typeof included.reviewer, Row<"User"> | null>>();
   const omitted = await db.post.findFirstOrThrow({ omit: { content: true } });
   assert<Equal<Exclude<keyof typeof omitted, keyof RowMethods<Models, "Post">>, Exclude<keyof PostRow, "content">>>();
+
+  // Active-row relation readers: to-many returns active rows, to-one returns a nullable row.
+  const relUser = await db.user.findFirstOrThrow({ where: { id: 1 } });
+  const relPosts = await relUser.posts({ where: { published: true }, select: { title: true } });
+  assert<Equal<(typeof relPosts)[number], { title: string } & RowMethods<Models, "Post">>>();
+  const relPost = await db.post.findFirstOrThrow({ where: { id: 1 } });
+  assert<Equal<Awaited<ReturnType<typeof relPost.author>>, Row<"User">>>();
+  assert<Equal<Awaited<ReturnType<typeof relPost.reviewer>>, Row<"User"> | null>>();
+  // @ts-expect-error include-loaded relations are data, not callable readers.
+  await included.author();
+  // @ts-expect-error to-one readers reject where, matching include validation.
+  await relPost.author({ where: { id: 1 } });
+  // @ts-expect-error to-one readers reject take.
+  await relPost.reviewer({ take: 1 });
+  // @ts-expect-error to-many readers reject cursor.
+  await relUser.posts({ cursor: { id: 1 } });
 
   // Scalar types
   const product = await db.product.findFirstOrThrow();
@@ -71,6 +87,8 @@ export async function checks() {
   offRow.update; // oxlint-disable-line no-unused-expressions
   // @ts-expect-error records:false removes delete from the type.
   offRow.delete; // oxlint-disable-line no-unused-expressions
+  // @ts-expect-error records:false removes relation readers too.
+  offRow.posts; // oxlint-disable-line no-unused-expressions
   const offNested = await offClient.user.findFirstOrThrow({ where: { id: 1 }, include: { posts: true } });
   // @ts-expect-error records:false removes row methods from nested rows too.
   offNested.posts[0].update; // oxlint-disable-line no-unused-expressions

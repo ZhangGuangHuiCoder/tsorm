@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { defineConfig, type DefaultTheme } from "vitepress";
 
 type Page = [label: string, slug: string];
@@ -5,6 +6,8 @@ type Group = [label: string, pages: Page[]];
 type Section = [title: string, pages: (Page | Group)[]];
 
 const repository = "https://github.com/ZhangGuangHuiCoder/tsorm";
+const npmPackage = "https://www.npmjs.com/package/@ofis/tsorm";
+const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
 
 const base = process.env.DOCS_BASE ?? "/";
 
@@ -231,14 +234,17 @@ function sidebar(prefix: string, locale: "en" | "zh"): DefaultTheme.SidebarMulti
 }
 
 function nav(prefix: string, locale: "en" | "zh") {
-  return sections.map(([section]) => {
-    const path = sectionPath(prefix, section);
-    return {
-      text: locale === "zh" ? zhSectionTitles[section] : section,
-      link: `${path}${firstPage[section]}`,
-      activeMatch: `^${path}`,
-    };
-  });
+  return [
+    ...sections.map(([section]) => {
+      const path = sectionPath(prefix, section);
+      return {
+        text: locale === "zh" ? zhSectionTitles[section] : section,
+        link: `${path}${firstPage[section]}`,
+        activeMatch: `^${path}`,
+      };
+    }),
+    { text: `v${version}`, link: `${repository}/releases` },
+  ];
 }
 
 export default defineConfig({
@@ -280,7 +286,10 @@ export default defineConfig({
     skipToContentLabel: "Skip to content",
     langMenuLabel: "Change language",
     externalLinkIcon: true,
-    socialLinks: [{ icon: "github", link: repository, ariaLabel: "GitHub" }],
+    socialLinks: [
+      { icon: "github", link: repository, ariaLabel: "GitHub" },
+      { icon: "npm", link: npmPackage, ariaLabel: "npm" },
+    ],
     editLink: {
       pattern: `${repository}/edit/main/docs/:path`,
       text: "Edit this page on GitHub",

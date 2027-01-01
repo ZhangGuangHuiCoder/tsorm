@@ -92,11 +92,11 @@ describe("type display", () => {
   });
 
   // Fields are ordered by model declaration order, relation fields come after scalar fields
-  // Rows also carry the active-row methods; a row's own `update` return is self-referential and
-  // collapses to `Promise<any>` on hover (the actual return stays fully typed).
+  // Rows also carry the core active-row methods plus named relation readers; a row's own `update`
+  // return is self-referential and collapses to `Promise<any>` on hover (the actual return stays fully typed).
   test("fields keep schema order", () => {
     expect(get("results.plain")).toBe(
-      '{ id: number; email: string; name: string | null; role: "admin" | "member"; age: number | null; createdAt: Date; updatedAt: Date; update: (data: UserUpdate) => Promise<any>; delete: () => Promise<void>; forceDelete: () => Promise<void>; restore: () => Promise<void>; refresh: () => Promise<void>; }',
+      '{ id: number; email: string; name: string | null; role: "admin" | "member"; age: number | null; createdAt: Date; updatedAt: Date; update: (data: UserUpdate) => Promise<any>; delete: () => Promise<void>; forceDelete: () => Promise<void>; restore: () => Promise<void>; refresh: () => Promise<void>; following: RelationReader<Models, "User", "following">; posts: RelationReader<Models, "User", "posts">; reviewed: RelationReader<Models, "User", "reviewed">; profile: RelationReader<Models, "User", "profile">; comments: RelationReader<Models, "User", "comments">; followers: RelationReader<Models, "User", "followers">; attachments: RelationReader<Models, "User", "attachments">; }',
     );
     expect(get("results.omitted")).toStartWith("{ id: number; title: string; published: boolean; views: number;");
   });
@@ -105,9 +105,11 @@ describe("type display", () => {
   test("nested relations are expanded with their field types", () => {
     const created = get("results.created");
     expect(created).toContain(
-      "profile: { id: number; bio: string; userId: number; update: (data: ProfileUpdate) => Promise<any>; delete: () => Promise<void>; forceDelete: () => Promise<void>; restore: () => Promise<void>; refresh: () => Promise<void>; } | null",
+      'profile: { id: number; bio: string; userId: number; update: (data: ProfileUpdate) => Promise<any>; delete: () => Promise<void>; forceDelete: () => Promise<void>; restore: () => Promise<void>; refresh: () => Promise<void>; user: RelationReader<Models, "Profile", "user">; } | null',
     );
-    expect(created).toContain("tags: { id: number; name: string; update: (data: TagUpdate) => Promise<any>; delete: () => Promise<void>; forceDelete: () => Promise<void>; restore: () => Promise<void>; refresh: () => Promise<void>; }[]");
+    expect(created).toContain(
+      'tags: { id: number; name: string; update: (data: TagUpdate) => Promise<any>; delete: () => Promise<void>; forceDelete: () => Promise<void>; restore: () => Promise<void>; refresh: () => Promise<void>; posts: RelationReader<Models, "Tag", "posts">; }[]',
+    );
   });
 
   // select and aggregate results only contain selected fields

@@ -78,6 +78,13 @@ try {
   // include 的嵌套行同样携带方法，按自身表的主键定位。
   const withAuthor = await db.post.findFirstOrThrow({ where: { id: draft.id }, include: { author: true } });
   console.log("nested row.update", await withAuthor.author.update({ role: "member" }));
+  // 关系读取：按当前行主键按需读取关系，复用 include 路径；一次读多个关系仍用 include。
+  const author = await active.author();
+  console.log("row.author()", author.email);
+  console.log(
+    "row.posts()",
+    (await author.posts()).map((p) => p.title),
+  );
 
   section("事务提交与回滚");
   await db.$transaction(

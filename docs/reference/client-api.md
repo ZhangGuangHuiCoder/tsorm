@@ -70,8 +70,9 @@ description: All methods, parameters, and return values provided by the generate
 
 ## Row Methods
 
-- Records returned by reads and writes carry five methods, each locating the record by its primary key; see [Active Rows](../client/queries.md#active-rows)
+- Records returned by reads and writes carry five methods, each locating the record by its primary key, plus a reader named after each relation; see [Active Rows](../client/queries.md#active-rows)
 - Nested records from `include` carry them too
+- `row.<relation>(args?)` reads a relation on demand by reusing `include`: to-many accepts `where` / `orderBy` / `skip` / `take` / `select` / `include` / `omit` / `deleted`, to-one accepts projection options only; both return active rows. A relation loaded via `include` is a data field that shadows the same-named reader with no extra query; use `include` to load multiple relations at once
 
 | Method            | Parameters | Return value                                        |
 | ----------------- | ---------- | --------------------------------------------------- |

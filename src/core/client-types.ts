@@ -1,4 +1,5 @@
 import type { DeletedMode } from "../query/predicates.js";
+import type { RowMethodsOf } from "./active-record.js";
 import type { RawClient } from "./raw.js";
 import type { AggregateArgs, AggregateResult, GroupByArgs, GroupByResult, NumericFields } from "./analytics.js";
 import type { NumericUpdate } from "../query/predicates.js";
@@ -46,7 +47,7 @@ export type Spec = Record<
     >;
   }
 >;
-type Target<S extends Spec, K extends keyof S, R extends keyof S[K]["relations"]> = S[K]["relations"][R]["target"] & keyof S;
+export type Target<S extends Spec, K extends keyof S, R extends keyof S[K]["relations"]> = S[K]["relations"][R]["target"] & keyof S;
 /** Operators every scalar field accepts. */
 type EqualityFilter<T> = {
   equals?: T;
@@ -139,7 +140,7 @@ export type Where<S extends Spec, K extends keyof S> = {
   OR?: Where<S, K>[];
   NOT?: Where<S, K>;
 };
-type Select<S extends Spec, K extends keyof S> = {
+export type Select<S extends Spec, K extends keyof S> = {
   [F in keyof S[K]["row"]]?: boolean;
 } & Include<S, K>;
 type ManyRelations<S extends Spec, K extends keyof S> = {
@@ -148,7 +149,7 @@ type ManyRelations<S extends Spec, K extends keyof S> = {
 type CountSelect<S extends Spec, K extends keyof S> = {
   [R in ManyRelations<S, K>]?: boolean | { where?: Where<S, Target<S, K, R>> };
 };
-type Include<S extends Spec, K extends keyof S> = {
+export type Include<S extends Spec, K extends keyof S> = {
   _count?: boolean | { select: CountSelect<S, K> };
 } & {
   [R in keyof S[K]["relations"]]?: boolean | Query<S, Target<S, K, R>>;
@@ -205,39 +206,15 @@ type Projection<S extends Spec, K extends keyof S, P> = {
 } & {
   [F in keyof P as boolean extends P[F] ? F : never]?: Value<S, K, F, P[F]>;
 };
-/**
- * 查询与写操作返回行携带的操作方法：按产生该行的 delegate 与行主键定位执行。
- * 嵌套行同样携带，方法按其所属表的主键定位。
- * Methods carried by returned query and write rows: resolved against the delegate that produced
- * the row and the row's primary key. Nested rows carry them too, keyed by their own table.
- */
-export interface RowMethods<S extends Spec, K extends keyof S> {
-  /** 按主键更新并返回重读的整行。Updates by primary key and returns the re-read row. */
-  update(data: S[K]["update"]): Promise<Result<S, K, undefined, undefined>>;
-  /** 按主键删除；软删配置下为软删除。Deletes by primary key; soft-delete models soft-delete. */
-  delete(): Promise<void>;
-  /** 按主键物理删除。Physically deletes by primary key. */
-  forceDelete(): Promise<void>;
-  /** 按主键恢复软删除。Restores a soft-deleted row by primary key. */
-  restore(): Promise<void>;
-  /** 按主键重读并就地覆盖行字段，返回 `void`。Re-reads by primary key and overwrites the row in place, returning `void`. */
-  refresh(): Promise<void>;
-}
-/** 活动行方法；`createClient({ records: false })` 后由 `WithRecords` 置 false 并移除。Active-row methods; `WithRecords` drops them once `records` is false. */
-type RowMethodsOf<S extends Spec, K extends keyof S> = S[K]["records"] extends false ? {} : RowMethods<S, K>;
 export type Payload<S extends Spec, K extends keyof S, Q> = Q extends {
   select: infer P;
 }
-  ? Simplify<Projection<S, K, P> & RowMethodsOf<S, K>>
-  : Simplify<
-      Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], Q extends { omit: infer O } ? O : undefined>> &
-        (Q extends {
-          include: infer P;
-        }
-          ? Projection<S, K, P>
-          : {}) &
-        RowMethodsOf<S, K>
-    >;
+  ? Simplify<Projection<S, K, P> & RowMethodsOf<S, K, Extract<keyof Projection<S, K, P>, string>>>
+  : Q extends {
+        include: infer P;
+      }
+    ? Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], Q extends { omit: infer O } ? O : undefined>> & Projection<S, K, P> & RowMethodsOf<S, K, Extract<keyof Projection<S, K, P>, string>>>
+    : Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], Q extends { omit: infer O } ? O : undefined>> & RowMethodsOf<S, K>>;
 type QueryBase<S extends Spec, K extends keyof S> = Pick<Query<S, K>, "where" | "orderBy" | "skip" | "take" | "cursor" | "distinct" | "deleted">;
 export type OmitFields<S extends Spec, K extends keyof S> = Partial<Record<keyof S[K]["row"], boolean>>;
 /**
@@ -258,15 +235,6 @@ export type WithOmit<S extends Spec, O> = [keyof O] extends [never]
         omitted: MergeOmit<S[K]["omitted"], Uncapitalize<K & string> extends keyof O ? Extract<O[Uncapitalize<K & string>], Record<string, any>> : undefined>;
       };
     };
-/**
- * `createClient({ records })` 的类型层开关：`false` 将各模型的 `records` 置为 false 以移除行方法；
- * `true` 或省略时原样返回 S（生成的 Spec 默认带 `records: true`），不包一层映射以保持 `Client<Models>` 引用简洁。
- * `$extend` 不改动该标志，因此扩展后的客户端自动沿用。
- * The type-level switch of `createClient({ records })`: `false` sets each model's `records` flag to
- * false so row methods are dropped; `true` or omitted returns `S` unchanged (generated specs already
- * carry `records: true`), keeping the `Client<Models>` reference intact.
- */
-export type WithRecords<S extends Spec, R> = [R] extends [false] ? { [K in keyof S]: { [F in keyof S[K]]: F extends "records" ? false : S[K][F] } } : S;
 /** The query's omit overrides the client-wide one field by field. */
 type MergeOmit<D, O> = [D] extends [Record<string, any>] ? ([O] extends [undefined] ? D : Omit<D, keyof O> & O) : O;
 /**
@@ -294,7 +262,7 @@ export type Invalid<Message extends string> = { readonly [K in Message]: never }
  * `select`, or `include` and `omit`. The `select` member is listed last on purpose: TypeScript
  * reports a failed union against its last member, so mixing them names the rule above.
  */
-type ProjectionInput<S extends Spec, K extends keyof S, P, I, O = undefined> =
+export type ProjectionInput<S extends Spec, K extends keyof S, P, I, O = undefined> =
   | {
       select?: Invalid<"select cannot be combined with include or omit">;
       include: I & Include<S, K>;
@@ -318,11 +286,11 @@ type ProjectionInput<S extends Spec, K extends keyof S, P, I, O = undefined> =
  * conditional: while `P`, `I` and `O` are still unresolved (a method's own hover) the conditional
  * stays deferred and prints as `Result<...>`; for a concrete call it flattens to a plain object.
  */
-type Result<S extends Spec, K extends keyof S, P, I, O = undefined> = [P] extends [undefined]
+export type Result<S extends Spec, K extends keyof S, P, I, O = undefined> = [P] extends [undefined]
   ? [I] extends [undefined]
     ? Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], O>> & RowMethodsOf<S, K>>
-    : Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], O>> & Projection<S, K, I> & RowMethodsOf<S, K>>
-  : Simplify<Projection<S, K, P> & RowMethodsOf<S, K>>;
+    : Simplify<Omitted<S[K]["row"], MergeOmit<S[K]["omitted"], O>> & Projection<S, K, I> & RowMethodsOf<S, K, Extract<keyof Projection<S, K, I>, string>>>
+  : Simplify<Projection<S, K, P> & RowMethodsOf<S, K, Extract<keyof Projection<S, K, P>, string>>>;
 /**
  * `findMany`、`findFirst` 及其变体的参数。
  * Arguments of `findMany`, `findFirst` and their variants.

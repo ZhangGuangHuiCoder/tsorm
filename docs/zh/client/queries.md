@@ -32,7 +32,7 @@ const total = await db.post.count({ where: { published: true } });
 
 ## 活动行
 
-- 查询与写操作返回的记录直接在原型上携带操作方法：`update`、`delete`、`forceDelete`、`restore`、`refresh`
+- 查询与写操作返回的记录直接在原型上携带操作方法：`update`、`delete`、`forceDelete`、`restore`、`refresh`，以及与关系同名的关系读取方法
 - 方法全部按记录的主键定位（含 `@@id` 复合主键），软删语义与对应的模型方法一致
 - `update(data)` 按主键更新并返回重读的整条记录；`refresh()` 重读并在原对象上覆盖自有字段，返回 `void`——`refresh()` 以最新标量行就地覆盖，原先经 `include` 加载的关系字段与 `_count` 会被移除，需要时请重新查询
 - `include` 加载的嵌套记录同样携带，方法按其所属模型的主键定位
@@ -44,8 +44,15 @@ await user.delete(); // 软删模型上为软删除
 
 const post = await db.post.findFirst({ include: { author: true } });
 await post.author.update({ name: "Bob" });
+
+// 关系读取：按当前行主键按需读取关系数据
+await user.posts(); // Post[]，返回行同样是活动行
+await user.posts({ where: { published: true }, take: 5, select: { title: true } });
+const latest = await db.post.findFirst({ where: { id: 1 } });
+await (await latest.author()).posts(); // 可链式调用
 ```
 
+- 关系读取复用 `include` 路径：接受 `include` 子选项（多关系支持 `where` / `orderBy` / `skip` / `take` / `select` / `include` / `omit` / `deleted`，单关系仅投影选项），返回活动行，软删可见性与 `include` 一致。关系已通过 `include` 加载时，自有数据字段遮蔽同名读取方法且不产生额外查询；一次加载多个关系继续使用 `include`。关系读取只用于读，不提供关系写入
 - 方法从 `this` 读取记录字段，但自身位于原型上：相等比较、`JSON.stringify`、展开与 `Object.keys` 都只见数据字段
 - 投影未包含主键时方法照常可用：底层查询本就会取回主键列（编译器既有行为，不改动 SQL 编译层），物化投影行时再把已取回的主键值以不可枚举的自有属性回挂到记录上，类型层与上述工具均不可见
 - `distinct` 查询跳过回挂——投影缺少主键的记录在调用方法时抛 `RECORD_NO_PRIMARY_KEY`（唯一的回退路径）
@@ -55,8 +62,6 @@ await post.author.update({ name: "Bob" });
 ```ts
 const plainDb = createClient({ connection: "mysql://root@127.0.0.1:3306/demo", records: false });
 ```
-
-注意事项与已知限制：
 
 - **类型层移除需传字面量 `records: false`。** 要在类型层去掉行方法，必须传入字面量 `records: false`（或 `as const`）。若传入运行时求值的 `boolean` 变量（如 `const flag: boolean = ...` 或参数透传 `{ records: flag }`），静态类型仍会保留方法，而运行时按实际值关闭——这是 TypeScript 的静态限制。建议始终使用字面量
 - **同名字段会遮蔽方法。** 模型若存在名为 `update`、`delete`、`forceDelete`、`restore` 或 `refresh` 的字段，该字段作为自有属性优先于原型方法。schema 解析器**不会**为此拒绝这些名字（避免破坏既有 schema）；依赖行方法时请在模型上避开这五个保留名
